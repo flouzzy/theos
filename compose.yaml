@@ -6,6 +6,7 @@ services:
       context: .
       target: frankenphp_prod
     restart: unless-stopped
+    init: true
     environment:
       SERVER_NAME: ${SERVER_NAME}
       MERCURE_PUBLISHER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
@@ -39,6 +40,7 @@ services:
       context: .
       target: frankenphp_prod
     restart: unless-stopped
+    init: true
     command: php bin/console messenger:consume async --time-limit=3600 --memory-limit=128M
     healthcheck:
       test: ["CMD-SHELL", "pgrep -f messenger:consume || exit 1"]
@@ -64,6 +66,7 @@ services:
   database:
     image: mysql:${MYSQL_VERSION:-8.0}
     restart: unless-stopped
+    init: true
     environment:
       MYSQL_DATABASE: ${MYSQL_DB:-app}
       # You should definitely change the password in production
