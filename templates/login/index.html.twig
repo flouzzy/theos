@@ -118,6 +118,20 @@
                     </button>
                 </form>
 
+                {# SSO Le Rocher #}
+                <div class="mt-6">
+                    <div class="relative flex items-center mb-4">
+                        <div class="flex-grow border-t border-border"></div>
+                        <span class="flex-shrink mx-4 text-xs text-muted-foreground uppercase tracking-wider font-bold">ou</span>
+                        <div class="flex-grow border-t border-border"></div>
+                    </div>
+
+                    <a href="{{ path('sso_lerocher_start') }}" class="w-full flex items-center justify-center gap-2.5 py-3 px-4 border border-border rounded-lg bg-white hover:bg-slate-50 transition-colors text-sm font-semibold text-slate-900 shadow-xs">
+                        <img src="/images/logo_lerocher.png" alt="Le Rocher" class="w-5 h-5 rounded object-contain shrink-0" />
+                        <span>Continuer avec Le Rocher</span>
+                    </a>
+                </div>
+
                 {# SSO Section 
                 <div class="mt-6">
                     <div class="relative flex items-center mb-6">

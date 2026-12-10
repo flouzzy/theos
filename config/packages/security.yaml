@@ -23,6 +23,7 @@ security:
         enable_csrf: true
 
       custom_authenticator:
+        - App\Security\LeRocherSsoAuthenticator
         - App\Security\GoogleAuthenticator
         - App\Security\LinkedInAuthenticator
 
