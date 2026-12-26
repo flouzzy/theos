@@ -23,7 +23,7 @@
                 <strong class="text-sm font-bold text-emerald-900">
                     Nouvelle clé Bearer générée pour « {{ new_token_name }} »
                 </strong>
-                <button type="button" onclick="copyAcMcpToken()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer">
+                <button type="button" id="ac-mcp-copy-btn" onclick="copyAcMcpToken()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer">
                     Copier la clé
                 </button>
             </div>
@@ -47,7 +47,7 @@
             <p class="text-xs text-slate-600">
                 Accès aux {{ tools|length }} outils pédagogiques, opérationnels et statistiques anonymisées (avec publication autorisée, sans suppression ni données personnelles).
             </p>
-            <form method="POST" action="{{ path('admin_mcp_token_create') }}" class="flex flex-wrap gap-2.5 pt-1">
+            <form method="POST" action="{{ path('admin_mcp_token_create') }}" data-turbo="false" class="flex flex-wrap gap-2.5 pt-1">
                 <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_create') }}">
                 <input
                     type="text"
@@ -106,11 +106,11 @@
                                 <td class="py-2.5 pl-3 text-right">
                                     {% if token.active %}
                                         <div class="inline-flex gap-2">
-                                            <form method="POST" action="{{ path('admin_mcp_token_rotate', { id: token.id }) }}" onsubmit="return confirm('Régénérer cette clé ? L\'ancienne cessera immédiatement de fonctionner.');">
+                                            <form method="POST" action="{{ path('admin_mcp_token_rotate', { id: token.id }) }}" data-turbo="false" onsubmit="return confirm('Régénérer cette clé ? L\'ancienne cessera immédiatement de fonctionner.');">
                                                 <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_rotate_' ~ token.id) }}">
                                                 <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold cursor-pointer">Régénérer</button>
                                             </form>
-                                            <form method="POST" action="{{ path('admin_mcp_token_revoke', { id: token.id }) }}" onsubmit="return confirm('Révoquer définitivement cette clé ?');">
+                                            <form method="POST" action="{{ path('admin_mcp_token_revoke', { id: token.id }) }}" data-turbo="false" onsubmit="return confirm('Révoquer définitivement cette clé ?');">
                                                 <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_revoke_' ~ token.id) }}">
                                                 <button type="submit" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-semibold cursor-pointer">Révoquer</button>
                                             </form>
@@ -185,12 +185,25 @@
 <script>
 function copyAcMcpToken() {
     var el = document.getElementById('ac-mcp-new-token');
+    var btn = document.getElementById('ac-mcp-copy-btn');
     if (!el) return;
+    el.focus();
     el.select();
+    el.setSelectionRange(0, 99999);
+    var done = function() {
+        if (!btn) return;
+        var prev = btn.textContent;
+        btn.textContent = 'Clé copiée !';
+        setTimeout(function() { btn.textContent = prev; }, 2000);
+    };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(el.value);
+        navigator.clipboard.writeText(el.value).then(done).catch(function() {
+            document.execCommand('copy');
+            done();
+        });
     } else {
         document.execCommand('copy');
+        done();
     }
 }
 </script>

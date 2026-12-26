@@ -31,21 +31,28 @@ final class McpAdminController extends AbstractController
     public function index(Request $request): Response
     {
         $session = $request->getSession();
+        $isPrefetch = $request->headers->get('Sec-Purpose') === 'prefetch'
+            || $request->headers->get('Purpose') === 'prefetch'
+            || $request->headers->get('X-Sec-Purpose') === 'prefetch';
+
         $newPlainToken = $session->get('ac_mcp_new_plain_token');
         $newTokenName = $session->get('ac_mcp_new_token_name');
-        if ($newPlainToken !== null) {
+        if ($newPlainToken !== null && !$isPrefetch) {
             $session->remove('ac_mcp_new_plain_token');
             $session->remove('ac_mcp_new_token_name');
         }
 
-        return $this->render('admin/mcp/index.html.twig', [
+        $response = $this->render('admin/mcp/index.html.twig', [
             'tokens' => $this->tokenRepository->findAllOrdered(),
             'audit_logs' => $this->auditLogRepository->findLatest(50),
             'tools' => $this->toolRegistry->listTools(),
-            'new_plain_token' => $newPlainToken,
-            'new_token_name' => $newTokenName,
+            'new_plain_token' => $isPrefetch ? null : $newPlainToken,
+            'new_token_name' => $isPrefetch ? null : $newTokenName,
             'endpoint_url' => 'https://academie.lerocher.fr/mcp',
         ]);
+        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+        return $response;
     }
 
     #[Route('/token/create', name: 'admin_mcp_token_create', methods: ['POST'])]
@@ -54,7 +61,7 @@ final class McpAdminController extends AbstractController
         if (!$this->isCsrfTokenValid('ac_mcp_token_create', (string) $request->request->get('_token', ''))) {
             $this->addFlash('error', 'Jeton de sécurité invalide.');
 
-            return $this->redirectToRoute('admin_mcp_index');
+            return $this->redirectToRoute('admin_mcp_index', [], Response::HTTP_SEE_OTHER);
         }
 
         $name = trim((string) $request->request->get('name', 'Agent')) ?: 'Agent';
@@ -64,7 +71,7 @@ final class McpAdminController extends AbstractController
         $request->getSession()->set('ac_mcp_new_token_name', $created['token']->getName());
         $this->addFlash('success', sprintf('Clé API générée pour « %s ». Copiez-la maintenant, elle ne sera plus affichée.', $created['token']->getName()));
 
-        return $this->redirectToRoute('admin_mcp_index');
+        return $this->redirectToRoute('admin_mcp_index', [], Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/token/{id}/rotate', name: 'admin_mcp_token_rotate', requirements: ['id' => '\d+'], methods: ['POST'])]
@@ -73,14 +80,14 @@ final class McpAdminController extends AbstractController
         if (!$this->isCsrfTokenValid('ac_mcp_token_rotate_' . $id, (string) $request->request->get('_token', ''))) {
             $this->addFlash('error', 'Jeton de sécurité invalide.');
 
-            return $this->redirectToRoute('admin_mcp_index');
+            return $this->redirectToRoute('admin_mcp_index', [], Response::HTTP_SEE_OTHER);
         }
 
         $token = $this->tokenRepository->find($id);
         if (!$token instanceof McpApiToken) {
             $this->addFlash('error', 'Clé introuvable.');
 
-            return $this->redirectToRoute('admin_mcp_index');
+            return $this->redirectToRoute('admin_mcp_index', [], Response::HTTP_SEE_OTHER);
         }
 
         $rotated = $this->authService->rotateToken($token);
@@ -88,7 +95,7 @@ final class McpAdminController extends AbstractController
         $request->getSession()->set('ac_mcp_new_token_name', $rotated['token']->getName());
         $this->addFlash('success', sprintf('Clé « %s » régénérée. L\'ancienne clé est immédiatement révoquée.', $rotated['token']->getName()));
 
-        return $this->redirectToRoute('admin_mcp_index');
+        return $this->redirectToRoute('admin_mcp_index', [], Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/token/{id}/revoke', name: 'admin_mcp_token_revoke', requirements: ['id' => '\d+'], methods: ['POST'])]
@@ -97,7 +104,7 @@ final class McpAdminController extends AbstractController
         if (!$this->isCsrfTokenValid('ac_mcp_token_revoke_' . $id, (string) $request->request->get('_token', ''))) {
             $this->addFlash('error', 'Jeton de sécurité invalide.');
 
-            return $this->redirectToRoute('admin_mcp_index');
+            return $this->redirectToRoute('admin_mcp_index', [], Response::HTTP_SEE_OTHER);
         }
 
         $token = $this->tokenRepository->find($id);
@@ -106,6 +113,6 @@ final class McpAdminController extends AbstractController
             $this->addFlash('success', sprintf('Clé « %s » révoquée.', $token->getName()));
         }
 
-        return $this->redirectToRoute('admin_mcp_index');
+        return $this->redirectToRoute('admin_mcp_index', [], Response::HTTP_SEE_OTHER);
     }
 }
