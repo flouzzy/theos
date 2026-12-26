@@ -1,0 +1,128 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Correction - {{ attempt.user.fullname }}{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <a href="{{ path('admin_grading_index') }}" class="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900">
+            <twig:ux:icon name="lucide:arrow-left" class="w-4 h-4" />
+            Retour à la file de correction
+        </a>
+        <div class="text-xs text-slate-500">
+            Soumis le <strong class="text-slate-800">{{ attempt.submittedAt ? attempt.submittedAt|date('d/m/Y à H:i') : '-' }}</strong>
+            - QCM acquis : <strong class="text-emerald-700 tabular-nums">{{ attempt.autoScore }} pts</strong>
+        </div>
+    </div>
+
+    <header class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <div class="text-xs font-semibold text-slate-500">{{ quiz.typeLabel }} - {{ attempt.cohort ? attempt.cohort.title : 'Sans promotion' }}</div>
+            <h2 class="text-xl font-bold text-slate-900">{{ attempt.user.fullname }} - {{ quiz.title }}</h2>
+        </div>
+        {% if quiz.publishEvaluation %}
+            <span class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
+                Publication auto dans Évaluations (/{{ quiz.evaluationMaxScore }})
+            </span>
+        {% endif %}
+    </header>
+
+    <form method="POST" class="space-y-5">
+        <input type="hidden" name="_token" value="{{ csrf_token('admin_grade_attempt_' ~ attempt.id) }}">
+
+        {% for question in quiz.questions %}
+            {% set answer = attempt.answerForQuestion(question) %}
+            {% if answer %}
+                <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <div class="text-xs font-semibold text-slate-500">Question {{ loop.index }} - {{ question.typeLabel }}</div>
+                            <h3 class="text-base font-bold text-slate-900 mt-0.5">{{ question.text|nl2br }}</h3>
+                        </div>
+                        <span class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg tabular-nums">
+                            Max {{ question.points }} pts
+                        </span>
+                    </div>
+
+                    {% if question.autoGraded %}
+                        <div class="flex items-center justify-between px-4 py-3 rounded-xl {{ answer.isCorrect ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800' }} text-xs font-semibold">
+                            <span>Correction automatique : {{ answer.isCorrect ? 'Bonne réponse' : 'Réponse incorrecte ou partielle' }}</span>
+                            <span class="tabular-nums">{{ answer.awardedPoints }} / {{ question.points }} pts</span>
+                        </div>
+                    {% else %}
+                        <div class="grid lg:grid-cols-3 gap-5">
+                            {# Student Answer #}
+                            <div class="lg:col-span-2 space-y-3">
+                                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 leading-relaxed whitespace-pre-line">
+                                    {{ answer.textAnswer ?: 'Aucune réponse textuelle saisie.' }}
+                                </div>
+                                {% if answer.filePath %}
+                                    <a href="{{ asset(answer.filePath) }}" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 underline">
+                                        <twig:ux:icon name="lucide:paperclip" class="w-4 h-4" />
+                                        Ouvrir la pièce jointe
+                                    </a>
+                                {% endif %}
+                                {% if question.gradingRubric %}
+                                    <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs text-blue-900">
+                                        <strong>Barème attendu :</strong> {{ question.gradingRubric|nl2br }}
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            {# Fast Grading Controls #}
+                            <div class="space-y-3 bg-slate-50/70 rounded-xl p-4 border border-slate-200"
+                                 x-data="{ pts: {{ answer.awardedPoints is not null ? answer.awardedPoints : question.points }} }">
+                                <label class="block text-xs font-bold text-slate-700">Note attribuée (sur {{ question.points }})</label>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button type="button" @click="pts = 0" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold cursor-pointer">0</button>
+                                    <button type="button" @click="pts = {{ (question.points * 0.5)|round(2) }}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold cursor-pointer">50%</button>
+                                    <button type="button" @click="pts = {{ (question.points * 0.75)|round(2) }}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold cursor-pointer">75%</button>
+                                    <button type="button" @click="pts = {{ question.points }}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer">100%</button>
+                                </div>
+                                <input type="number"
+                                       step="0.25"
+                                       min="0"
+                                       max="{{ question.points }}"
+                                       name="points[{{ answer.id }}]"
+                                       x-model="pts"
+                                       class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-bold text-slate-900 tabular-nums">
+
+                                <label class="block text-xs font-bold text-slate-700 pt-1">Feedback ciblé</label>
+                                <textarea name="feedback[{{ answer.id }}]" rows="3" placeholder="Commentaire constructif pour l'étudiant..." class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-900">{{ answer.teacherFeedback }}</textarea>
+                            </div>
+                        </div>
+                    {% endif %}
+                </section>
+            {% endif %}
+        {% endfor %}
+
+        {# Global Feedback & Publish #}
+        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4"
+                 x-data="{
+                    globalFb: {{ (attempt.globalFeedback ?? '')|json_encode|e('html_attr') }},
+                    appendChip(text) {
+                        this.globalFb = this.globalFb ? (this.globalFb.trim() + ' ' + text) : text;
+                    }
+                 }">
+            <h3 class="text-base font-bold text-slate-900">Commentaire global de l'enseignant</h3>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" @click="appendChip('Excellent travail, clair et structuré.')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 cursor-pointer">+ Excellent travail</button>
+                <button type="button" @click="appendChip('Bonne compréhension des principes, poursuivez sur cette lancée.')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 cursor-pointer">+ Bonne compréhension</button>
+                <button type="button" @click="appendChip('Réponse pertinente, pensez à appuyer davantage avec des références précises.')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 cursor-pointer">+ Approfondir les références</button>
+            </div>
+            <textarea name="global_feedback" x-model="globalFb" rows="3" placeholder="Mot d'encouragement ou synthèse globale visible par l'étudiant..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900"></textarea>
+
+            <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+                <button type="submit" name="action" value="save" class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800 cursor-pointer">
+                    Publier la note
+                </button>
+                {% if next_pending %}
+                    <button type="submit" name="action" value="save_and_next" class="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold cursor-pointer">
+                        Publier et passer à la copie suivante
+                    </button>
+                {% endif %}
+            </div>
+        </section>
+    </form>
+</div>
+{% endblock %}

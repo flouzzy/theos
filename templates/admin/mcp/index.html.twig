@@ -1,0 +1,197 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Connecteur MCP{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <h2 class="text-2xl font-bold tracking-tight text-slate-900">Connecteur MCP</h2>
+            <p class="text-sm text-slate-600 mt-1">
+                Pilotage distant sécurisé de l'Académie (cours, modules, leçons, quiz, cohortes, calendrier, pages et couvertures) - aucune donnée personnelle étudiant, aucune suppression directe.
+            </p>
+        </div>
+        <div class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs shadow-sm">
+            <span class="text-slate-500">Adresse :</span>
+            <code class="font-mono font-bold text-slate-900 ml-1">{{ endpoint_url }}</code>
+        </div>
+    </div>
+
+    {% if new_plain_token is not empty %}
+        <section class="p-5 rounded-2xl bg-emerald-50 border-2 border-emerald-500/60 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <strong class="text-sm font-bold text-emerald-900">
+                    Nouvelle clé Bearer générée pour « {{ new_token_name }} »
+                </strong>
+                <button type="button" onclick="copyAcMcpToken()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer">
+                    Copier la clé
+                </button>
+            </div>
+            <p class="text-xs text-emerald-800">
+                Copiez cette clé uniquement dans le coffre sécurisé de votre client MCP. Seule son empreinte SHA-256 est conservée en base : elle ne pourra plus être affichée après rechargement.
+            </p>
+            <input
+                type="text"
+                id="ac-mcp-new-token"
+                readonly
+                value="{{ new_plain_token }}"
+                onclick="this.select()"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-emerald-400 font-mono text-xs font-bold text-slate-900"
+            >
+        </section>
+    {% endif %}
+
+    <div class="grid md:grid-cols-2 gap-5">
+        <section class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+            <h3 class="text-base font-bold text-slate-900">Créer une clé d'accès</h3>
+            <p class="text-xs text-slate-600">
+                Accès aux {{ tools|length }} outils pédagogiques, opérationnels et statistiques anonymisées (avec publication autorisée, sans suppression ni données personnelles).
+            </p>
+            <form method="POST" action="{{ path('admin_mcp_token_create') }}" class="flex flex-wrap gap-2.5 pt-1">
+                <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_create') }}">
+                <input
+                    type="text"
+                    name="name"
+                    value="Muse"
+                    required
+                    placeholder="Nom du client (ex: Muse)"
+                    class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:bg-white focus:border-slate-400 outline-none"
+                >
+                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors cursor-pointer">
+                    Générer une clé
+                </button>
+            </form>
+        </section>
+
+        <section class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2 text-xs text-slate-600">
+            <h3 class="text-base font-bold text-slate-900 mb-2">Paramètres techniques</h3>
+            <div><strong class="text-slate-900">Transport :</strong> Streamable HTTP (JSON-RPC 2.0 sur POST)</div>
+            <div><strong class="text-slate-900">Versions MCP :</strong> <code class="font-mono text-slate-800">2025-11-25</code>, <code class="font-mono text-slate-800">2025-06-18</code>, <code class="font-mono text-slate-800">2025-03-26</code></div>
+            <div><strong class="text-slate-900">Authentification :</strong> <code class="font-mono text-slate-800">Authorization: Bearer ...</code></div>
+            <div><strong class="text-slate-900">Hors périmètre RGPD :</strong> comptes étudiants, notes privées, messages, paiements, suppressions directes.</div>
+        </section>
+    </div>
+
+    <section class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+        <h3 class="text-base font-bold text-slate-900">Clés actives et révoquées</h3>
+        {% if tokens is empty %}
+            <p class="text-sm text-slate-500">Aucune clé générée pour le moment.</p>
+        {% else %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-slate-500">
+                            <th class="py-2.5 pr-3">Nom</th>
+                            <th class="py-2.5 px-3">Préfixe</th>
+                            <th class="py-2.5 px-3">Statut</th>
+                            <th class="py-2.5 px-3">Créée le</th>
+                            <th class="py-2.5 px-3">Dernière utilisation</th>
+                            <th class="py-2.5 pl-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for token in tokens %}
+                            <tr>
+                                <td class="py-2.5 pr-3 font-semibold text-slate-900">{{ token.name }}</td>
+                                <td class="py-2.5 px-3 font-mono text-slate-600">{{ token.tokenPrefix }}</td>
+                                <td class="py-2.5 px-3">
+                                    {% if token.active %}
+                                        <span class="font-semibold text-emerald-600">Active</span>
+                                    {% else %}
+                                        <span class="text-slate-400">Révoquée</span>
+                                    {% endif %}
+                                </td>
+                                <td class="py-2.5 px-3 font-mono text-slate-600">{{ token.createdAt|date('d/m/Y H:i') }}</td>
+                                <td class="py-2.5 px-3 font-mono text-slate-600">{{ token.lastUsedAt ? token.lastUsedAt|date('d/m/Y H:i') : '-' }}</td>
+                                <td class="py-2.5 pl-3 text-right">
+                                    {% if token.active %}
+                                        <div class="inline-flex gap-2">
+                                            <form method="POST" action="{{ path('admin_mcp_token_rotate', { id: token.id }) }}" onsubmit="return confirm('Régénérer cette clé ? L\'ancienne cessera immédiatement de fonctionner.');">
+                                                <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_rotate_' ~ token.id) }}">
+                                                <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold cursor-pointer">Régénérer</button>
+                                            </form>
+                                            <form method="POST" action="{{ path('admin_mcp_token_revoke', { id: token.id }) }}" onsubmit="return confirm('Révoquer définitivement cette clé ?');">
+                                                <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_revoke_' ~ token.id) }}">
+                                                <button type="submit" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-semibold cursor-pointer">Révoquer</button>
+                                            </form>
+                                        </div>
+                                    {% else %}
+                                        <span class="text-[11px] text-slate-400">Révoquée le {{ token.revokedAt ? token.revokedAt|date('d/m/Y') : '-' }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+        <h3 class="text-base font-bold text-slate-900">Journal des appels récents (50 derniers)</h3>
+        {% if audit_logs is empty %}
+            <p class="text-sm text-slate-500">Aucun appel MCP enregistré pour le moment.</p>
+        {% else %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-slate-500">
+                            <th class="py-2 pr-3">Date</th>
+                            <th class="py-2 px-3">Client</th>
+                            <th class="py-2 px-3">Méthode / outil</th>
+                            <th class="py-2 px-3">Statut</th>
+                            <th class="py-2 px-3">Durée</th>
+                            <th class="py-2 pl-3">Détail</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for log in audit_logs %}
+                            <tr>
+                                <td class="py-2 pr-3 font-mono whitespace-nowrap text-slate-500">{{ log.createdAt|date('d/m H:i:s') }}</td>
+                                <td class="py-2 px-3 font-semibold text-slate-900">{{ log.tokenName }}</td>
+                                <td class="py-2 px-3 font-mono text-slate-800">{{ log.toolName ?: log.method }}</td>
+                                <td class="py-2 px-3">
+                                    {% if log.status == 'ok' %}
+                                        <span class="font-semibold text-emerald-600">OK</span>
+                                    {% else %}
+                                        <span class="font-semibold text-red-600">{{ log.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="py-2 px-3 font-mono text-slate-500">{{ log.durationMs }} ms</td>
+                                <td class="py-2 pl-3 max-w-xs truncate text-slate-500" title="{{ log.errorMessage ?: log.argumentsJson }}">
+                                    {{ log.errorMessage ?: (log.argumentsJson ?: '-') }}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+        <h3 class="text-base font-bold text-slate-900">Outils exposés ({{ tools|length }})</h3>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {% for tool in tools %}
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="font-mono text-xs font-bold text-slate-900">{{ tool.name }}</div>
+                    <p class="text-[11.5px] text-slate-600 mt-1">{{ tool.description }}</p>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+
+<script>
+function copyAcMcpToken() {
+    var el = document.getElementById('ac-mcp-new-token');
+    if (!el) return;
+    el.select();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(el.value);
+    } else {
+        document.execCommand('copy');
+    }
+}
+</script>
+{% endblock %}

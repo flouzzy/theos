@@ -1,0 +1,223 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}{{ quiz.id ? 'Modifier le quiz' : 'Nouveau quiz ou devoir' }}{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6"
+     x-data="{
+        questions: {{ questions_json|e('html_attr') }},
+        addQuestion(type = 'single_choice') {
+            const opts = (type === 'true_false')
+                ? [{ text: 'Vrai', is_correct: true }, { text: 'Faux', is_correct: false }]
+                : (['single_choice', 'multiple_choice'].includes(type) ? [{ text: '', is_correct: true }, { text: '', is_correct: false }] : []);
+            this.questions.push({
+                text: '',
+                type,
+                points: type === 'open_ended' ? 5 : 1,
+                explanation: '',
+                grading_rubric: '',
+                is_required: true,
+                options: opts
+            });
+        },
+        removeQuestion(idx) {
+            this.questions.splice(idx, 1);
+        },
+        addOption(qIdx) {
+            this.questions[qIdx].options.push({ text: '', is_correct: false });
+        },
+        removeOption(qIdx, oIdx) {
+            this.questions[qIdx].options.splice(oIdx, 1);
+        },
+        isAutoType(type) {
+            return ['single_choice', 'multiple_choice', 'true_false'].includes(type);
+        }
+     }">
+
+    <div class="flex items-center justify-between gap-4">
+        <a href="{{ path('admin_quiz_index') }}" class="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900">
+            <twig:ux:icon name="lucide:arrow-left" class="w-4 h-4" />
+            Retour aux quiz et devoirs
+        </a>
+        {% if quiz.id %}
+            <a href="{{ path('quiz_take', { id: quiz.id }) }}" target="_blank" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800">
+                Aperçu étudiant
+            </a>
+        {% endif %}
+    </div>
+
+    <form method="POST" class="space-y-6">
+        <input type="hidden" name="_token" value="{{ csrf_token('admin_quiz_save') }}">
+        <input type="hidden" name="questions_json" :value="JSON.stringify(questions)">
+
+        {# General settings #}
+        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+            <h2 class="text-lg font-bold text-slate-900">Paramètres généraux</h2>
+
+            <div class="grid md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Titre *</label>
+                    <input type="text" name="title" value="{{ quiz.title }}" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Type</label>
+                    <select name="type" data-no-combobox class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900">
+                        <option value="quiz" {{ quiz.type == 'quiz' ? 'selected' : '' }}>Quiz (auto-corrigé)</option>
+                        <option value="homework" {{ quiz.type == 'homework' ? 'selected' : '' }}>Devoir (mixte ou ouvert)</option>
+                        <option value="exam" {{ quiz.type == 'exam' ? 'selected' : '' }}>Examen noté</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Statut</label>
+                    <select name="status" data-no-combobox class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900">
+                        <option value="draft" {{ quiz.status == 'draft' ? 'selected' : '' }}>Brouillon</option>
+                        <option value="published" {{ quiz.status == 'published' ? 'selected' : '' }}>Publié</option>
+                        <option value="archived" {{ quiz.status == 'archived' ? 'selected' : '' }}>Archivé</option>
+                    </select>
+                </div>
+
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Consignes pour les étudiants</label>
+                    <textarea name="description" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900">{{ quiz.description }}</textarea>
+                </div>
+            </div>
+
+            <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-slate-100">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Leçon liée</label>
+                    <select name="lesson_id" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm">
+                        <option value="">Aucune</option>
+                        {% for l in lessons %}
+                            <option value="{{ l.id }}" {{ quiz.lesson and quiz.lesson.id == l.id ? 'selected' : '' }}>{{ l.title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Module lié</label>
+                    <select name="module_id" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm">
+                        <option value="">Aucun</option>
+                        {% for m in modules %}
+                            <option value="{{ m.id }}" {{ quiz.module and quiz.module.id == m.id ? 'selected' : '' }}>{{ m.title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Cours lié</label>
+                    <select name="course_id" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm">
+                        <option value="">Aucun</option>
+                        {% for c in courses %}
+                            <option value="{{ c.id }}" {{ quiz.course and quiz.course.id == c.id ? 'selected' : '' }}>{{ c.title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Promotion ciblée</label>
+                    <select name="cohort_id" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm">
+                        <option value="">Toutes</option>
+                        {% for co in cohorts %}
+                            <option value="{{ co.id }}" {{ quiz.cohort and quiz.cohort.id == co.id ? 'selected' : '' }}>{{ co.title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid md:grid-cols-4 gap-4 pt-2 border-t border-slate-100">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Seuil réussite (%)</label>
+                    <input type="number" name="passing_score_percent" value="{{ quiz.passingScorePercent }}" min="0" max="100" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tentatives max (vide = illimité)</label>
+                    <input type="number" name="max_attempts" value="{{ quiz.maxAttempts }}" min="1" max="20" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Barème évaluation (/20)</label>
+                    <input type="number" step="0.5" name="evaluation_max_score" value="{{ quiz.evaluationMaxScore }}" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Échéance</label>
+                    <input type="datetime-local" name="due_at" value="{{ quiz.dueAt ? quiz.dueAt|date('Y-m-d\\TH:i') : '' }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm">
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-6 pt-2">
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                    <input type="checkbox" name="publish_evaluation" value="1" {{ quiz.publishEvaluation ? 'checked' : '' }} class="rounded accent-slate-900">
+                    Publier automatiquement la note dans les Évaluations de l'étudiant
+                </label>
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                    <input type="checkbox" name="is_required_for_completion" value="1" {{ quiz.requiredForCompletion ? 'checked' : '' }} class="rounded accent-slate-900">
+                    Requis pour valider la leçon / le module
+                </label>
+            </div>
+        </section>
+
+        {# Questions Builder #}
+        <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg font-bold text-slate-900">Questions (<span x-text="questions.length"></span>)</h2>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" @click="addQuestion('single_choice')" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer">+ QCM unique</button>
+                    <button type="button" @click="addQuestion('multiple_choice')" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer">+ QCM multiple</button>
+                    <button type="button" @click="addQuestion('true_false')" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer">+ Vrai / Faux</button>
+                    <button type="button" @click="addQuestion('open_ended')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white cursor-pointer">+ Question ouverte</button>
+                    <button type="button" @click="addQuestion('file_upload')" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer">+ Fichier / lien</button>
+                </div>
+            </div>
+
+            <template x-for="(q, qIdx) in questions" :key="qIdx">
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <span class="text-xs font-bold text-slate-500" x-text="'Question #' + (qIdx + 1)"></span>
+                        <div class="flex items-center gap-2">
+                            <select x-model="q.type" data-no-combobox class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800">
+                                <option value="single_choice">Choix unique (auto)</option>
+                                <option value="multiple_choice">Choix multiple (auto)</option>
+                                <option value="true_false">Vrai / Faux (auto)</option>
+                                <option value="short_text">Réponse courte (enseignant)</option>
+                                <option value="open_ended">Question ouverte (enseignant)</option>
+                                <option value="file_upload">Fichier ou lien (enseignant)</option>
+                            </select>
+                            <input type="number" step="0.5" min="0.5" x-model.number="q.points" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800" title="Points">
+                            <span class="text-xs text-slate-500">pts</span>
+                            <button type="button" @click="removeQuestion(qIdx)" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer">Retirer</button>
+                        </div>
+                    </div>
+
+                    <textarea x-model="q.text" rows="2" placeholder="Énoncé de la question..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900"></textarea>
+
+                    {# Auto-graded options #}
+                    <div x-show="isAutoType(q.type)" class="space-y-2 pl-2 border-l-2 border-slate-200">
+                        <template x-for="(opt, oIdx) in q.options" :key="oIdx">
+                            <div class="flex items-center gap-2.5">
+                                <input type="checkbox" x-model="opt.is_correct" class="w-4 h-4 accent-emerald-600" title="Bonne réponse">
+                                <input type="text" x-model="opt.text" placeholder="Texte de la réponse..." class="flex-1 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-sm">
+                                <button type="button" @click="removeOption(qIdx, oIdx)" class="text-xs text-slate-400 hover:text-red-600 px-2 py-1 cursor-pointer">×</button>
+                            </div>
+                        </template>
+                        <button type="button" @click="addOption(qIdx)" class="text-xs font-semibold text-slate-700 hover:text-slate-900 pt-1 cursor-pointer">+ Ajouter une option</button>
+                    </div>
+
+                    <div class="grid md:grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Explication pédagogique (affichée après correction)</label>
+                            <input type="text" x-model="q.explanation" placeholder="Optionnel..." class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs">
+                        </div>
+                        <div x-show="!isAutoType(q.type)">
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Barème / éléments attendus (visible uniquement par l'enseignant)</label>
+                            <input type="text" x-model="q.grading_rubric" placeholder="Ex : Cite 2 versets + application personnelle" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs">
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </section>
+
+        <div class="flex justify-end gap-3 pt-2">
+            <a href="{{ path('admin_quiz_index') }}" class="px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700">Annuler</a>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold cursor-pointer">Enregistrer</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

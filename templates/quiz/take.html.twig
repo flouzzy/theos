@@ -1,0 +1,227 @@
+{% extends 'app.html.twig' %}
+
+{% block title %}{{ quiz.title }}{% endblock %}
+{% block page_title %}{{ quiz.typeLabel }}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-6 pb-12"
+     x-data="{
+        saving: false,
+        savedAt: '',
+        dirty: false,
+        async autosave() {
+            if (!this.dirty || this.saving) return;
+            this.saving = true;
+            const form = document.getElementById('quiz-take-form');
+            const fd = new FormData(form);
+            const answers = {};
+            for (const [key, value] of fd.entries()) {
+                const single = key.match(/^answers\[(\d+)\]$/);
+                const multi = key.match(/^answers\[(\d+)\]\[\]$/);
+                if (single) {
+                    answers[single[1]] = value;
+                } else if (multi) {
+                    answers[multi[1]] = answers[multi[1]] || [];
+                    answers[multi[1]].push(value);
+                }
+            }
+            try {
+                const res = await fetch('{{ path('quiz_autosave', { id: quiz.id }) }}', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ _token: '{{ csrf_token('quiz_submit_' ~ quiz.id) }}', answers })
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    this.savedAt = data.saved_at;
+                    this.dirty = false;
+                }
+            } catch (e) {}
+            this.saving = false;
+        }
+     }"
+     x-init="setInterval(() => autosave(), 15000)">
+
+    {# Back link to contextual parent #}
+    <div class="flex items-center justify-between gap-4">
+        {% if quiz.lesson and quiz.lesson.module and quiz.lesson.module.course %}
+            <a href="{{ path('lesson_show', { courseSlug: quiz.lesson.module.course.slug, moduleSlug: quiz.lesson.module.slug, lessonId: quiz.lesson.id }) }}"
+               class="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors min-h-[44px]">
+                <twig:ux:icon name="lucide:arrow-left" class="w-4 h-4" />
+                Retour à la leçon
+            </a>
+        {% elseif quiz.course %}
+            <a href="{{ path('course_show', { slug: quiz.course.slug }) }}"
+               class="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors min-h-[44px]">
+                <twig:ux:icon name="lucide:arrow-left" class="w-4 h-4" />
+                Retour au cours
+            </a>
+        {% else %}
+            <a href="{{ path('evaluation_index') }}"
+               class="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors min-h-[44px]">
+                <twig:ux:icon name="lucide:arrow-left" class="w-4 h-4" />
+                Mes évaluations
+            </a>
+        {% endif %}
+
+        <div class="text-xs text-muted-foreground tabular-nums">
+            <span x-show="saving">Enregistrement du brouillon...</span>
+            <span x-show="!saving && savedAt" x-text="'Brouillon enregistré à ' + savedAt"></span>
+        </div>
+    </div>
+
+    {# Header card #}
+    <header class="bg-card border border-border rounded-2xl p-6 sm:p-8 space-y-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <span class="text-xs font-semibold text-primary">
+                {{ quiz.typeLabel }}
+                {% if quiz.dueAt %} - Échéance le {{ quiz.dueAt|date('d/m/Y à H:i') }}{% endif %}
+            </span>
+            <span class="text-xs font-medium text-muted-foreground tabular-nums">
+                {{ quiz.questions|length }} question{{ quiz.questions|length > 1 ? 's' : '' }} - {{ quiz.totalPoints }} pts
+            </span>
+        </div>
+
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">{{ quiz.title }}</h1>
+
+        {% if quiz.description %}
+            <p class="text-sm sm:text-base text-muted-foreground leading-relaxed">{{ quiz.description|nl2br }}</p>
+        {% endif %}
+
+        <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-border text-xs text-muted-foreground">
+            {% if quiz.passingScorePercent %}
+                <span class="inline-flex items-center gap-1.5">
+                    <twig:ux:icon name="lucide:target" class="w-4 h-4 text-primary" />
+                    Seuil de réussite : <strong class="text-foreground tabular-nums">{{ quiz.passingScorePercent }}%</strong>
+                </span>
+            {% endif %}
+            {% if quiz.maxAttempts %}
+                <span class="inline-flex items-center gap-1.5">
+                    <twig:ux:icon name="lucide:repeat" class="w-4 h-4 text-primary" />
+                    Tentative <strong class="text-foreground tabular-nums">{{ (previous_attempts|length) + 1 }} / {{ quiz.maxAttempts }}</strong>
+                </span>
+            {% endif %}
+            {% if quiz.hasManualQuestions %}
+                <span class="inline-flex items-center gap-1.5">
+                    <twig:ux:icon name="lucide:user-check" class="w-4 h-4 text-primary" />
+                    Inclut des questions ouvertes corrigées par votre enseignant
+                </span>
+            {% endif %}
+        </div>
+    </header>
+
+    {% if previous_attempts is not empty %}
+        <div class="bg-muted/40 border border-border rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-muted-foreground">Vous avez déjà {{ previous_attempts|length }} tentative{{ previous_attempts|length > 1 ? 's' : '' }} enregistrée{{ previous_attempts|length > 1 ? 's' : '' }}.</span>
+            <a href="{{ path('quiz_attempt_result', { id: previous_attempts[0].id }) }}" class="font-semibold text-primary hover:underline">
+                Voir ma dernière copie
+            </a>
+        </div>
+    {% endif %}
+
+    {# Questions Form #}
+    <form id="quiz-take-form"
+          method="POST"
+          action="{{ path('quiz_submit', { id: quiz.id }) }}"
+          enctype="multipart/form-data"
+          @input="dirty = true"
+          @change="dirty = true"
+          class="space-y-5">
+        <input type="hidden" name="_token" value="{{ csrf_token('quiz_submit_' ~ quiz.id) }}">
+
+        {% for question in quiz.questions %}
+            {% set savedAnswer = attempt ? attempt.answerForQuestion(question) : null %}
+            {% set selectedIds = savedAnswer and savedAnswer.selectedOptionIds ? savedAnswer.selectedOptionIds : [] %}
+
+            <section class="bg-card border border-border rounded-2xl p-6 space-y-4 shadow-sm">
+                <div class="flex items-start justify-between gap-4">
+                    <div class="space-y-1">
+                        <div class="text-xs font-semibold text-muted-foreground">
+                            Question {{ loop.index }} / {{ quiz.questions|length }} - {{ question.typeLabel }}
+                        </div>
+                        <h2 class="text-base sm:text-lg font-semibold text-foreground leading-snug">
+                            {{ question.text|nl2br }}
+                        </h2>
+                    </div>
+                    <span class="shrink-0 text-xs font-semibold text-muted-foreground bg-muted px-2.5 py-1 rounded-lg tabular-nums">
+                        {{ question.points }} pt{{ question.points > 1 ? 's' : '' }}
+                    </span>
+                </div>
+
+                {% if question.type in ['single_choice', 'true_false'] %}
+                    <div class="space-y-2.5 pt-1">
+                        {% for option in question.options %}
+                            <label class="flex items-center gap-3.5 p-3.5 rounded-xl border border-border hover:border-primary/50 hover:bg-muted/30 transition-colors cursor-pointer min-h-[48px]">
+                                <input type="radio"
+                                       name="answers[{{ question.id }}]"
+                                       value="{{ option.id }}"
+                                       {{ option.id in selectedIds ? 'checked' : '' }}
+                                       {{ question.required ? 'required' : '' }}
+                                       class="w-4 h-4 accent-primary shrink-0">
+                                <span class="text-sm text-foreground">{{ option.text }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                {% elseif question.type == 'multiple_choice' %}
+                    <div class="space-y-2.5 pt-1">
+                        <p class="text-xs text-muted-foreground">Plusieurs réponses peuvent être correctes.</p>
+                        {% for option in question.options %}
+                            <label class="flex items-center gap-3.5 p-3.5 rounded-xl border border-border hover:border-primary/50 hover:bg-muted/30 transition-colors cursor-pointer min-h-[48px]">
+                                <input type="checkbox"
+                                       name="answers[{{ question.id }}][]"
+                                       value="{{ option.id }}"
+                                       {{ option.id in selectedIds ? 'checked' : '' }}
+                                       class="w-4 h-4 accent-primary rounded shrink-0">
+                                <span class="text-sm text-foreground">{{ option.text }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                {% elseif question.type == 'short_text' %}
+                    <input type="text"
+                           name="answers[{{ question.id }}]"
+                           value="{{ savedAnswer ? savedAnswer.textAnswer : '' }}"
+                           {{ question.required ? 'required' : '' }}
+                           placeholder="Votre réponse..."
+                           class="w-full px-4 py-3 rounded-xl border border-border bg-background text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none">
+                {% elseif question.type == 'open_ended' %}
+                    <textarea name="answers[{{ question.id }}]"
+                              rows="5"
+                              {{ question.required ? 'required' : '' }}
+                              placeholder="Développez votre réflexion ici... (enregistrement automatique en brouillon)"
+                              class="w-full px-4 py-3 rounded-xl border border-border bg-background text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none leading-relaxed">{{ savedAnswer ? savedAnswer.textAnswer : '' }}</textarea>
+                {% elseif question.type == 'file_upload' %}
+                    <div class="space-y-3">
+                        <textarea name="answers[{{ question.id }}]"
+                                  rows="3"
+                                  placeholder="Lien externe (Google Doc, Drive, vidéo) ou commentaire d'accompagnement..."
+                                  class="w-full px-4 py-3 rounded-xl border border-border bg-background text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none">{{ savedAnswer ? savedAnswer.textAnswer : '' }}</textarea>
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-3 p-3.5 rounded-xl bg-muted/40 border border-dashed border-border">
+                            <input type="file"
+                                   name="files[{{ question.id }}]"
+                                   accept=".pdf,image/jpeg,image/png,image/webp"
+                                   class="text-sm text-muted-foreground file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-primary file:text-primary-foreground cursor-pointer">
+                            <span class="text-xs text-muted-foreground">PDF ou image (max 10 Mo)</span>
+                        </div>
+                        {% if savedAnswer and savedAnswer.filePath %}
+                            <p class="text-xs text-emerald-600 font-medium">Fichier déjà joint : {{ savedAnswer.filePath|split('/')|last }}</p>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </section>
+        {% endfor %}
+
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4">
+            <button type="button"
+                    @click="autosave()"
+                    class="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl border border-border bg-card hover:bg-muted text-sm font-semibold text-foreground transition-colors cursor-pointer">
+                Enregistrer le brouillon
+            </button>
+            <button type="submit"
+                    onclick="return confirm('Soumettre définitivement votre copie ?');"
+                    class="w-full sm:w-auto min-h-[44px] px-7 py-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold transition-all active:scale-[0.98] shadow-sm cursor-pointer">
+                Soumettre ma copie
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

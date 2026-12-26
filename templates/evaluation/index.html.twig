@@ -1,10 +1,71 @@
 {% extends 'appWithBottomTabs.html.twig' %}
 
-{% block title %}{{ 'My Evaluations' | trans }}{% endblock %}
-{% block page_title %}{{ 'Evaluations' | trans }}{% endblock %}
+{% block title %}Mes évaluations{% endblock %}
+{% block page_title %}Évaluations{% endblock %}
 
 {% block content %}
-<div class="space-y-8">
+<div class="space-y-8 max-w-6xl mx-auto">
+    {% if available_quizzes is defined and available_quizzes is not empty %}
+        <section class="space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-foreground">Quiz et devoirs disponibles</h2>
+                <span class="text-xs font-semibold text-muted-foreground tabular-nums">{{ available_quizzes|length }} disponible{{ available_quizzes|length > 1 ? 's' : '' }}</span>
+            </div>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {% for q in available_quizzes %}
+                    <a href="{{ path('quiz_take', { id: q.id }) }}"
+                       class="group bg-card border border-border hover:border-primary/50 rounded-2xl p-5 shadow-sm transition-all flex flex-col justify-between gap-4">
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <span class="font-semibold text-primary">{{ q.typeLabel }}</span>
+                                <span class="text-muted-foreground tabular-nums">{{ q.questions|length }} question{{ q.questions|length > 1 ? 's' : '' }}</span>
+                            </div>
+                            <h3 class="text-base font-bold text-foreground group-hover:text-primary transition-colors">{{ q.title }}</h3>
+                            {% if q.dueAt %}
+                                <p class="text-xs text-muted-foreground">Échéance : {{ q.dueAt|date('d/m/Y à H:i') }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="flex items-center justify-between text-xs font-semibold text-primary pt-2 border-t border-border">
+                            <span>Ouvrir</span>
+                            <twig:ux:icon name="lucide:arrow-right" class="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% if recent_attempts is defined and recent_attempts is not empty %}
+        <section class="space-y-3">
+            <h2 class="text-lg font-bold text-foreground">Mes copies récentes</h2>
+            <div class="bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden shadow-sm">
+                {% for attempt in recent_attempts %}
+                    <a href="{{ path('quiz_attempt_result', { id: attempt.id }) }}"
+                       class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-muted/40 transition-colors">
+                        <div class="min-w-0">
+                            <div class="text-sm font-semibold text-foreground truncate">{{ attempt.quiz.title }}</div>
+                            <div class="text-xs text-muted-foreground">
+                                {{ attempt.quiz.typeLabel }} - Soumis le {{ attempt.submittedAt ? attempt.submittedAt|date('d/m/Y à H:i') : '-' }}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            {% if attempt.status == 'pending_review' %}
+                                <span class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-xs font-semibold">
+                                    En attente de correction
+                                </span>
+                            {% else %}
+                                <span class="text-sm font-bold text-foreground tabular-nums">
+                                    {{ attempt.totalScore }} / {{ attempt.maxScore }} pts ({{ attempt.percentage }}%)
+                                </span>
+                            {% endif %}
+                            <twig:ux:icon name="lucide:chevron-right" class="w-4 h-4 text-muted-foreground" />
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
     {{ component('UserEvaluationsComponent') }}
 </div>
 {% endblock %}

@@ -21,8 +21,8 @@
     <div class="relative overflow-hidden bg-card rounded-xl p-8 border border-border flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
         <div class="space-y-4 text-center md:text-left">
             <div>
-                <h1 class="text-3xl font-bold flex items-center justify-center md:justify-start gap-2 text-foreground">
-                    {{ 'Hello,'|trans }} {{ app.user.fullname }} <span class="animate-wave origin-bottom-right">👋</span>
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                    Bonjour {{ app.user.firstname }}
                 </h1>
                 
                 <div class="flex flex-col md:flex-row items-center gap-2 mt-2">
@@ -77,23 +77,36 @@
     </div>
 
     {# 2. Stats Row (3 Columns) #}
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {# Hours #}
-        <twig:StatCard value="{{ stats.hours }}h" label="{{ 'Hours of learning' | trans }}" icon="⏱" class="flex-row items-center gap-4 text-left p-6" />
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="bg-card border border-border rounded-2xl p-5 flex items-center gap-4 shadow-sm">
+            <div class="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <twig:ux:icon name="lucide:clock" class="w-5 h-5" />
+            </div>
+            <div>
+                <div class="text-2xl font-bold text-foreground tabular-nums">{{ stats.hours }} h</div>
+                <div class="text-xs text-muted-foreground">Temps d'apprentissage</div>
+            </div>
+        </div>
 
-        {# Courses #}
-        <twig:StatCard value="{{ stats.completed }}" label="{{ 'Courses completed' | trans }}" icon="🎓" class="flex-row items-center gap-4 text-left p-6" />
+        <div class="bg-card border border-border rounded-2xl p-5 flex items-center gap-4 shadow-sm">
+            <div class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <twig:ux:icon name="lucide:graduation-cap" class="w-5 h-5" />
+            </div>
+            <div>
+                <div class="text-2xl font-bold text-foreground tabular-nums">{{ stats.completed }}</div>
+                <div class="text-xs text-muted-foreground">Cours terminés</div>
+            </div>
+        </div>
 
-        {# Streak #}
-        <twig:StatCard
-            value="{{ app.user.streak ?? 0 }} {{ (app.user.streak ?? 0) == 1 ? 'Day'|trans : 'Jours'|trans }}"
-            label="{{ 'Current streak'|trans }}"
-            class="flex-row items-center gap-4 text-left p-6 text-orange-500"
-        >
-            <twig:block name="icon">
-                <twig:StreakBadge streak="{{ app.user.streak ?? 0 }}" size="lg" />
-            </twig:block>
-        </twig:StatCard>
+        <div class="bg-card border border-border rounded-2xl p-5 flex items-center gap-4 shadow-sm">
+            <div class="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <twig:ux:icon name="lucide:flame" class="w-5 h-5" />
+            </div>
+            <div>
+                <div class="text-2xl font-bold text-foreground tabular-nums">{{ app.user.streak ?? 0 }} {{ (app.user.streak ?? 0) == 1 ? 'jour' : 'jours' }}</div>
+                <div class="text-xs text-muted-foreground">Série en cours</div>
+            </div>
+        </div>
     </div>
 
     {% if premium_access %}

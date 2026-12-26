@@ -1,179 +1,133 @@
-<div{{ attributes }} class="p-8 max-w-[1600px] mx-auto">
+<div{{ attributes }} class="space-y-6">
 {% block fallback %}
     {% if this is not defined %}
-    <div class="animate-pulse">
-        <div class="mb-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div class="space-y-2">
-                <div class="h-10 w-64 bg-muted rounded-xl"></div>
-                <div class="h-4 w-96 bg-muted rounded"></div>
-            </div>
-            <div class="flex items-center gap-3">
-                <div class="h-10 w-40 bg-muted rounded-xl"></div>
-                <div class="h-10 w-40 bg-muted rounded-xl"></div>
-            </div>
+    <div class="animate-pulse space-y-6">
+        <div class="h-12 w-64 bg-slate-200 rounded-xl"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="h-28 bg-slate-200 rounded-2xl"></div>
+            <div class="h-28 bg-slate-200 rounded-2xl"></div>
+            <div class="h-28 bg-slate-200 rounded-2xl"></div>
+            <div class="h-28 bg-slate-200 rounded-2xl"></div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-            <div class="h-48 bg-muted rounded-3xl"></div>
-            <div class="h-48 bg-muted rounded-3xl"></div>
-            <div class="h-48 bg-muted rounded-3xl"></div>
-            <div class="h-48 bg-muted rounded-3xl"></div>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div class="lg:col-span-2 h-64 bg-muted rounded-3xl"></div>
-            <div class="space-y-6">
-                <div class="h-48 bg-muted rounded-3xl"></div>
-                <div class="h-32 bg-muted rounded-3xl"></div>
-            </div>
-        </div>
+        <div class="h-64 bg-slate-200 rounded-2xl"></div>
     </div>
     {% endif %}
 {% endblock %}
+
     {% set dashboard = this %}
-    
-    {# Header Premium #}
-    <div class="mb-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
+
+    {# Action-first Header #}
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="text-4xl font-black text-slate-900 leading-tight">
-                {{ 'Tableau de Bord'|trans }}
-            </h1>
-            <p class="text-slate-500 font-medium mt-1">
-                {{ 'Bienvenue dans votre centre de pilotage. Voici l\'activité de l\'académie.'|trans }}
-            </p>
+            <h2 class="text-2xl font-bold tracking-tight text-slate-900">Tableau de bord</h2>
+            <p class="text-sm text-slate-600 mt-0.5">Suivi pédagogique, corrections en attente et activité des promotions.</p>
         </div>
-        <div class="flex items-center gap-3">
-            <twig:Button as="a" href="{{ path('admin_user_new') }}" variant="default" class="rounded-xl shadow-lg shadow-primary/20 bg-slate-900 border-none hover:bg-slate-800 transition-all px-6">
-                <twig:ux:icon name="lucide:user-plus" class="w-4 h-4 mr-2" />
-                {{ 'Nouvel Utilisateur'|trans }}
-            </twig:Button>
-            <twig:Button as="a" href="{{ path('admin_lesson_new') }}" variant="outline" class="rounded-xl border-slate-200 hover:bg-white hover:text-primary transition-all px-5">
-                <twig:ux:icon name="lucide:plus" class="w-4 h-4 mr-2" />
-                {{ 'Nouvelle Leçon'|trans }}
-            </twig:Button>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <a href="{{ path('admin_quiz_new') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors">
+                <twig:ux:icon name="lucide:plus" class="w-4 h-4" />
+                Nouveau quiz ou devoir
+            </a>
+            <a href="{{ path('admin_lesson_new') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-sm font-semibold transition-colors">
+                <twig:ux:icon name="lucide:file-plus" class="w-4 h-4" />
+                Nouvelle leçon
+            </a>
         </div>
     </div>
 
-    {# Stats Grid #}
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-        {# Users Card #}
-        <a href="{{ path('admin_user_index') }}" class="group relative overflow-hidden bg-white rounded-3xl p-8 border border-slate-200 shadow-sm transition-all duration-500 hover:shadow-xl hover:border-blue-200 hover:-translate-y-1">
-            <div class="absolute -right-4 -top-4 w-24 h-24 bg-blue-50/50 rounded-full blur-2xl group-hover:bg-blue-100/50 transition-colors"></div>
-            <div class="relative flex flex-col items-center text-center">
-                <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:rotate-3 transition-all">
-                    <twig:ux:icon name="lucide:users" class="w-7 h-7" />
-                </div>
-                <h3 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">{{ 'Utilisateurs'|trans }}</h3>
-                <div class="text-4xl font-black text-slate-900 mb-1">{{ dashboard.usersTotal }}</div>
-                <div class="text-xs font-bold text-blue-600">{{ 'Vérifiés'|trans }}</div>
+    {# Crisp Apple HIG KPI Strip #}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <a href="{{ path('admin_grading_index') }}" class="bg-white rounded-2xl p-5 border {{ dashboard.pendingReviewsCount > 0 ? 'border-amber-300 bg-amber-50/30' : 'border-slate-200' }} shadow-sm hover:border-slate-300 transition-colors flex items-center justify-between gap-4">
+            <div>
+                <div class="text-xs font-semibold text-slate-500">Copies à corriger</div>
+                <div class="text-3xl font-bold text-slate-900 mt-1 tabular-nums">{{ dashboard.pendingReviewsCount }}</div>
+            </div>
+            <div class="w-11 h-11 rounded-xl {{ dashboard.pendingReviewsCount > 0 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600' }} flex items-center justify-center shrink-0">
+                <twig:ux:icon name="lucide:check-square" class="w-5 h-5" />
             </div>
         </a>
 
-        {# Courses Card #}
-        <a href="{{ path('admin_completion_index', {_fragment:'completion-course'}) }}" class="group relative overflow-hidden bg-white rounded-3xl p-8 border border-slate-200 shadow-sm transition-all duration-500 hover:shadow-xl hover:border-orange-200 hover:-translate-y-1">
-            <div class="absolute -right-4 -top-4 w-24 h-24 bg-orange-50/50 rounded-full blur-2xl group-hover:bg-orange-100/50 transition-colors"></div>
-            <div class="relative flex flex-col items-center text-center">
-                <div class="w-14 h-14 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:-rotate-3 transition-all">
-                    <twig:ux:icon name="lucide:graduation-cap" class="w-7 h-7" />
-                </div>
-                <h3 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">{{ 'Cours'|trans }}</h3>
-                <div class="text-4xl font-black text-slate-900 mb-1">{{ dashboard.coursesTotal }}</div>
-                <div class="text-xs font-bold text-orange-600">{{ 'Complétés'|trans }}</div>
+        <a href="{{ path('admin_user_index') }}" class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:border-slate-300 transition-colors flex items-center justify-between gap-4">
+            <div>
+                <div class="text-xs font-semibold text-slate-500">Étudiants vérifiés</div>
+                <div class="text-3xl font-bold text-slate-900 mt-1 tabular-nums">{{ dashboard.usersTotal }}</div>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <twig:ux:icon name="lucide:users" class="w-5 h-5" />
             </div>
         </a>
 
-        {# Modules Card #}
-        <a href="{{ path('admin_completion_index', {_fragment:'completion-module'}) }}" class="group relative overflow-hidden bg-white rounded-3xl p-8 border border-slate-200 shadow-sm transition-all duration-500 hover:shadow-xl hover:border-indigo-200 hover:-translate-y-1">
-            <div class="absolute -right-4 -top-4 w-24 h-24 bg-indigo-50/50 rounded-full blur-2xl group-hover:bg-indigo-100/50 transition-colors"></div>
-            <div class="relative flex flex-col items-center text-center">
-                <div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:rotate-3 transition-all">
-                    <twig:ux:icon name="lucide:layers" class="w-7 h-7" />
-                </div>
-                <h3 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">{{ 'Modules'|trans }}</h3>
-                <div class="text-4xl font-black text-slate-900 mb-1">{{ dashboard.modulesTotal }}</div>
-                <div class="text-xs font-bold text-indigo-600">{{ 'Validés'|trans }}</div>
+        <a href="{{ path('admin_completion_index', {_fragment:'completion-course'}) }}" class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:border-slate-300 transition-colors flex items-center justify-between gap-4">
+            <div>
+                <div class="text-xs font-semibold text-slate-500">Cours terminés</div>
+                <div class="text-3xl font-bold text-slate-900 mt-1 tabular-nums">{{ dashboard.coursesTotal }}</div>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <twig:ux:icon name="lucide:graduation-cap" class="w-5 h-5" />
             </div>
         </a>
 
-        {# Lessons Card #}
-        <a href="{{ path('admin_completion_index', {_fragment:'completion-lesson'}) }}" class="group relative overflow-hidden bg-white rounded-3xl p-8 border border-slate-200 shadow-sm transition-all duration-500 hover:shadow-xl hover:border-emerald-200 hover:-translate-y-1">
-            <div class="absolute -right-4 -top-4 w-24 h-24 bg-emerald-50/50 rounded-full blur-2xl group-hover:bg-emerald-100/50 transition-colors"></div>
-            <div class="relative flex flex-col items-center text-center">
-                <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:-rotate-3 transition-all">
-                    <twig:ux:icon name="lucide:book-open" class="w-7 h-7" />
-                </div>
-                <h3 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">{{ 'Leçons'|trans }}</h3>
-                <div class="text-4xl font-black text-slate-900 mb-1">{{ dashboard.lessonsTotal }}</div>
-                <div class="text-xs font-bold text-emerald-600">{{ 'Terminées'|trans }}</div>
+        <a href="{{ path('admin_completion_index', {_fragment:'completion-lesson'}) }}" class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:border-slate-300 transition-colors flex items-center justify-between gap-4">
+            <div>
+                <div class="text-xs font-semibold text-slate-500">Leçons validées</div>
+                <div class="text-3xl font-bold text-slate-900 mt-1 tabular-nums">{{ dashboard.lessonsTotal }}</div>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <twig:ux:icon name="lucide:book-open" class="w-5 h-5" />
             </div>
         </a>
     </div>
 
-    {# Quick Access Section #}
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div class="lg:col-span-2 space-y-6">
-            <div class="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
-                <div class="flex items-center justify-between mb-8">
-                    <h2 class="text-xl font-black text-slate-900 flex items-center gap-3">
-                        <div class="w-2 h-8 bg-primary rounded-full"></div>
-                        {{ 'Accès Rapides'|trans }}
-                    </h2>
+    {# Priority Grading Queue & Operational Summary #}
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <section class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">File de correction prioritaire</h3>
+                    <p class="text-xs text-slate-500">Copies contenant des questions ouvertes en attente de note enseignant.</p>
                 </div>
-                <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-                    <twig:Button as="a" href="{{ path('admin_cohort_index') }}" variant="outline" class="h-24 rounded-2xl flex flex-col gap-2 hover:border-primary hover:!bg-white hover:!text-primary transition-all border-slate-100 bg-slate-50/50">
-                        <twig:ux:icon name="lucide:users-round" class="w-6 h-6" />
-                        <span class="text-xs font-bold uppercase tracking-wider">{{ 'Promotions'|trans }}</span>
-                    </twig:Button>
-                    <twig:Button as="a" href="{{ path('admin_course_index') }}" variant="outline" class="h-24 rounded-2xl flex flex-col gap-2 hover:border-primary hover:!bg-white hover:!text-primary transition-all border-slate-100 bg-slate-50/50">
-                        <twig:ux:icon name="lucide:monitor-play" class="w-6 h-6" />
-                        <span class="text-xs font-bold uppercase tracking-wider">{{ 'Cours'|trans }}</span>
-                    </twig:Button>
-                    <twig:Button as="a" href="{{ path('admin_page_index') }}" variant="outline" class="h-24 rounded-2xl flex flex-col gap-2 hover:border-primary hover:!bg-white hover:!text-primary transition-all border-slate-100 bg-slate-50/50">
-                        <twig:ux:icon name="lucide:file-text" class="w-6 h-6" />
-                        <span class="text-xs font-bold uppercase tracking-wider">{{ 'Pages'|trans }}</span>
-                    </twig:Button>
-                    <twig:Button as="a" href="{{ path('admin_badge_type_index') }}" variant="outline" class="h-24 rounded-2xl flex flex-col gap-2 hover:border-primary hover:!bg-white hover:!text-primary transition-all border-slate-100 bg-slate-50/50">
-                        <twig:ux:icon name="lucide:award" class="w-6 h-6" />
-                        <span class="text-xs font-bold uppercase tracking-wider">{{ 'Badges'|trans }}</span>
-                    </twig:Button>
-                    <twig:Button as="a" href="{{ path('admin_setting_index') }}" variant="outline" class="h-24 rounded-2xl flex flex-col gap-2 hover:border-primary hover:!bg-white hover:!text-primary transition-all border-slate-100 bg-slate-50/50">
-                        <twig:ux:icon name="lucide:settings-2" class="w-6 h-6" />
-                        <span class="text-xs font-bold uppercase tracking-wider">{{ 'Paramètres'|trans }}</span>
-                    </twig:Button>
-                    <twig:Button as="a" href="{{ path('admin_payment_index') }}" variant="outline" class="h-24 rounded-2xl flex flex-col gap-2 hover:border-primary hover:!bg-white hover:!text-primary transition-all border-slate-100 bg-slate-50/50">
-                        <twig:ux:icon name="lucide:wallet" class="w-6 h-6" />
-                        <span class="text-xs font-bold uppercase tracking-wider">{{ 'Paiements'|trans }}</span>
-                    </twig:Button>
-                </div>
+                <a href="{{ path('admin_grading_index') }}" class="text-xs font-semibold text-slate-700 hover:text-slate-900">
+                    Tout voir ->
+                </a>
             </div>
-        </div>
 
-        <div class="space-y-6">
-            <div class="bg-slate-900 rounded-3xl p-8 text-white relative overflow-hidden group shadow-xl">
-                <div class="absolute -right-10 -bottom-10 w-40 h-40 bg-primary/20 rounded-full blur-3xl group-hover:bg-primary/30 transition-all"></div>
-                <h3 class="text-xl font-black mb-4 relative z-10">{{ 'Besoin d\'aide ?'|trans }}</h3>
-                <p class="text-slate-400 text-sm mb-6 relative z-10 leading-relaxed">
-                    {{ 'Consultez la documentation ou contactez l\'équipe technique si vous rencontrez un problème avec la plateforme.'|trans }}
-                </p>
-                <twig:Button as="a" href="#" variant="default" class="w-full rounded-xl bg-primary hover:bg-white hover:text-primary transition-all border-none font-bold py-3 text-sm">
-                    {{ 'Documentation'|trans }}
-                </twig:Button>
-            </div>
-            
-            <div class="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
-                <h3 class="font-bold text-slate-900 mb-6 flex items-center gap-2">
-                    <twig:ux:icon name="lucide:info" class="w-5 h-5 text-primary" />
-                    {{ 'Informations Système'|trans }}
-                </h3>
-                <div class="space-y-4">
-                    <div class="flex justify-between items-center py-3 border-b border-slate-50">
-                        <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">{{ 'Version'|trans }}</span>
-                        <span class="text-sm font-black text-slate-900">v2.4.0</span>
-                    </div>
-                    <div class="flex justify-between items-center py-3 border-b border-slate-50">
-                        <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">{{ 'PHP'|trans }}</span>
-                        <span class="text-sm font-black text-slate-900">8.4</span>
-                    </div>
+            {% if dashboard.pendingAttempts is empty %}
+                <div class="p-8 text-center space-y-1">
+                    <p class="text-sm font-semibold text-slate-800">Tout est à jour.</p>
+                    <p class="text-xs text-slate-500">Aucune copie ouverte en attente de correction pour le moment.</p>
+                </div>
+            {% else %}
+                <div class="divide-y divide-slate-100">
+                    {% for attempt in dashboard.pendingAttempts %}
+                        <div class="px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
+                            <div class="min-w-0">
+                                <div class="text-sm font-semibold text-slate-900 truncate">{{ attempt.user.fullname }}</div>
+                                <div class="text-xs text-slate-500 truncate">{{ attempt.quiz.title }} - {{ attempt.submittedAt ? attempt.submittedAt|date('d/m à H:i') : '-' }}</div>
+                            </div>
+                            <a href="{{ path('admin_grading_review', { id: attempt.id }) }}" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0">
+                                Corriger
+                            </a>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </section>
+
+        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <h3 class="text-base font-bold text-slate-900">État de la plateforme</h3>
+            <div class="space-y-3 text-sm">
+                <div class="flex items-center justify-between py-2 border-b border-slate-100">
+                    <span class="text-slate-600">Quiz et devoirs créés</span>
+                    <span class="font-bold text-slate-900 tabular-nums">{{ dashboard.quizzesTotal }}</span>
+                </div>
+                <div class="flex items-center justify-between py-2 border-b border-slate-100">
+                    <span class="text-slate-600">Modules validés</span>
+                    <span class="font-bold text-slate-900 tabular-nums">{{ dashboard.modulesTotal }}</span>
+                </div>
+                <div class="flex items-center justify-between py-2">
+                    <span class="text-slate-600">Connecteur MCP</span>
+                    <a href="{{ path('admin_mcp_index') }}" class="text-xs font-semibold text-emerald-700 hover:underline">Actif -></a>
                 </div>
             </div>
-        </div>
+        </section>
     </div>
 </div>
