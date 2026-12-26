@@ -60,7 +60,7 @@
         "symfony/ux-icons": "^2.32",
         "symfony/ux-live-component": "^2.32",
         "symfony/ux-turbo": "^2.13 || ^3.0",
-        "symfony/validator": "8.0.*",
+        "symfony/validator": "8.1.*",
         "symfony/web-link": "8.0.*",
         "symfony/yaml": "8.0.*",
         "symfonycasts/reset-password-bundle": "^1.20 || ^2.0",
