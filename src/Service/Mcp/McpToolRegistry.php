@@ -588,11 +588,7 @@ final class McpToolRegistry
             ],
         ];
 
-        if ($token === null || $token->hasGradesAccess()) {
-            $tools = array_merge($tools, $this->gradeToolDefinitions());
-        }
-
-        return $tools;
+        return array_merge($tools, $this->gradeToolDefinitions());
     }
 
     /**
@@ -685,13 +681,6 @@ final class McpToolRegistry
     public function callTool(string $name, array $arguments, ?McpApiToken $token = null): array
     {
         if (in_array($name, self::GRADE_TOOLS, true)) {
-            if ($token === null || !$token->hasGradesAccess()) {
-                return [
-                    'ok' => false,
-                    'error' => 'Accès refusé : cette clé MCP ne dispose pas de l\'autorisation pour la gestion des notes.',
-                ];
-            }
-
             return match ($name) {
                 'list_assessment_results' => $this->gradeHandler->listAssessmentResults($arguments, $token),
                 'get_student_grades' => $this->gradeHandler->getStudentGrades($arguments, $token),

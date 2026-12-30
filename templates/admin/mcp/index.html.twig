@@ -8,7 +8,7 @@
         <div>
             <h2 class="text-2xl font-bold tracking-tight text-slate-900">Connecteur MCP</h2>
             <p class="text-sm text-slate-600 mt-1">
-                Pilotage distant sécurisé de l'Académie (cours, modules, leçons, quiz, cohortes, calendrier, pages, couvertures et saisie auditée des notes sur autorisation dédiée) - aucune suppression directe.
+                Pilotage distant sécurisé de l'Académie (cours, modules, leçons, quiz, cohortes, calendrier, pages, couvertures et saisie auditée des notes) - aucune suppression directe.
             </p>
         </div>
         <div class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs shadow-sm">
@@ -45,30 +45,21 @@
         <section class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
             <h3 class="text-base font-bold text-slate-900">Créer une clé d'accès</h3>
             <p class="text-xs text-slate-600">
-                Choisissez le périmètre d'accès de la clé : opérateur pédagogique seul (36 outils, zéro donnée étudiant) ou périmètre étendu avec gestion auditée des notes ({{ tools|length }} outils).
+                Accès aux {{ tools|length }} outils pédagogiques, opérationnels et gestion auditée des notes (avec publication autorisée, sans suppression directe ni accès aux messages/paiements).
             </p>
-            <form method="POST" action="{{ path('admin_mcp_token_create') }}" data-turbo="false" class="space-y-2.5 pt-1">
+            <form method="POST" action="{{ path('admin_mcp_token_create') }}" data-turbo="false" class="flex flex-wrap gap-2.5 pt-1">
                 <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_create') }}">
-                <div class="flex flex-wrap gap-2.5">
-                    <input
-                        type="text"
-                        name="name"
-                        value="Muse"
-                        required
-                        placeholder="Nom du client (ex: Muse)"
-                        class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:bg-white focus:border-slate-400 outline-none"
-                    >
-                    <select
-                        name="scope"
-                        class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:bg-white focus:border-slate-400 outline-none"
-                    >
-                        <option value="operator">Opérateur pédagogique (sans notes)</option>
-                        <option value="grades_operator">Opérateur pédagogique + notes</option>
-                    </select>
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors cursor-pointer">
-                        Générer une clé
-                    </button>
-                </div>
+                <input
+                    type="text"
+                    name="name"
+                    value="Muse"
+                    required
+                    placeholder="Nom du client (ex: Muse)"
+                    class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:bg-white focus:border-slate-400 outline-none"
+                >
+                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors cursor-pointer">
+                    Générer une clé
+                </button>
             </form>
         </section>
 
@@ -102,7 +93,6 @@
                     <thead>
                         <tr class="border-b border-slate-200 text-slate-500">
                             <th class="py-2.5 pr-3">Nom</th>
-                            <th class="py-2.5 px-3">Périmètre</th>
                             <th class="py-2.5 px-3">Préfixe</th>
                             <th class="py-2.5 px-3">Statut</th>
                             <th class="py-2.5 px-3">Créée le</th>
@@ -114,7 +104,6 @@
                         {% for token in tokens %}
                             <tr>
                                 <td class="py-2.5 pr-3 font-semibold text-slate-900">{{ token.name }}</td>
-                                <td class="py-2.5 px-3 text-slate-700">{{ token.scopeLabel }}</td>
                                 <td class="py-2.5 px-3 font-mono text-slate-600">{{ token.tokenPrefix }}</td>
                                 <td class="py-2.5 px-3">
                                     {% if token.active %}
@@ -128,13 +117,6 @@
                                 <td class="py-2.5 pl-3 text-right">
                                     {% if token.active %}
                                         <div class="inline-flex gap-2">
-                                            <form method="POST" action="{{ path('admin_mcp_token_scope', { id: token.id }) }}" data-turbo="false">
-                                                <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_scope_' ~ token.id) }}">
-                                                <input type="hidden" name="scope" value="{{ token.hasGradesAccess ? 'operator' : 'grades_operator' }}">
-                                                <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold cursor-pointer">
-                                                    {{ token.hasGradesAccess ? 'Retirer accès notes' : 'Autoriser notes' }}
-                                                </button>
-                                            </form>
                                             <form method="POST" action="{{ path('admin_mcp_token_rotate', { id: token.id }) }}" data-turbo="false" onsubmit="return confirm('Régénérer cette clé ? L\'ancienne cessera immédiatement de fonctionner.');">
                                                 <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_rotate_' ~ token.id) }}">
                                                 <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold cursor-pointer">Régénérer</button>

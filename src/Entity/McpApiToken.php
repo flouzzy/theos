@@ -92,15 +92,12 @@ class McpApiToken
 
     public function hasGradesAccess(): bool
     {
-        return $this->role === self::ROLE_MCP_GRADES_OPERATOR;
+        return $this->isActive();
     }
 
     public function getScopeLabel(): string
     {
-        return match ($this->role) {
-            self::ROLE_MCP_GRADES_OPERATOR => 'Opérateur pédagogique + notes',
-            default => 'Opérateur pédagogique (sans notes)',
-        };
+        return 'Opérateur pédagogique + notes';
     }
 
     public function isActive(): bool

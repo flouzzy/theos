@@ -99,9 +99,7 @@ final class McpController extends AbstractController
 
             $this->authService->recordAudit($token, 'initialize', null, ['protocolVersion' => $requestedVersion], 'ok', null, $this->elapsedMs($startedAt), $request);
 
-            $instructions = $token->hasGradesAccess()
-                ? 'Serveur MCP academie.lerocher.fr (périmètre étendu notes). Pilotage pédagogique et opérationnel + gestion strictement limitée aux notes d\'évaluation (brouillon par défaut, confirmation explicite, verrou optimiste, audit dédié). Zéro email/message/paiement, zéro notification automatique, zéro suppression directe.'
-                : 'Serveur MCP academie.lerocher.fr. Pilotage pédagogique et opérationnel (cours, modules, leçons, quiz, cohortes, calendrier, pages, couvertures) avec publication autorisée. Zéro donnée personnelle étudiant (PII), zéro suppression directe.';
+            $instructions = 'Serveur MCP academie.lerocher.fr. Pilotage pédagogique et opérationnel + gestion strictement limitée aux notes d\'évaluation (brouillon par défaut, confirmation explicite, verrou optimiste, audit dédié). Zéro email/message/paiement, zéro notification automatique, zéro suppression directe.';
 
             return $this->jsonRpcResult($id, [
                 'protocolVersion' => $negotiatedVersion,
