@@ -51,6 +51,10 @@ class EvaluationController extends AbstractController
             return $this->redirectToRoute('evaluation_index');
         }
 
+        if (!$evaluation->isValidated() && !$this->isGranted('ROLE_ADMIN')) {
+            return $this->redirectToRoute('evaluation_index');
+        }
+
         $maxScore = $evaluation->getMaxScore() ?: 20.0;
         $score = $evaluation->getScore() ?? 0.0;
         $scaledScore = ($score / $maxScore) * 20.0;

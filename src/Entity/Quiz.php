@@ -20,8 +20,9 @@ class Quiz
     public const TYPE_QUIZ = 'quiz';
     public const TYPE_HOMEWORK = 'homework';
     public const TYPE_EXAM = 'exam';
+    public const TYPE_DEFENSE = 'defense';
 
-    public const TYPES = [self::TYPE_QUIZ, self::TYPE_HOMEWORK, self::TYPE_EXAM];
+    public const TYPES = [self::TYPE_QUIZ, self::TYPE_HOMEWORK, self::TYPE_EXAM, self::TYPE_DEFENSE];
 
     public const STATUS_DRAFT = 'draft';
     public const STATUS_PUBLISHED = 'published';
@@ -138,7 +139,8 @@ class Quiz
         return match ($this->type) {
             self::TYPE_HOMEWORK => 'Devoir',
             self::TYPE_EXAM => 'Examen',
-            default => 'Quiz',
+            self::TYPE_DEFENSE => 'Soutenance',
+            default => 'Quiz / Partiel',
         };
     }
 

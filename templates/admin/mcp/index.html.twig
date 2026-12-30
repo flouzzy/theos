@@ -8,7 +8,7 @@
         <div>
             <h2 class="text-2xl font-bold tracking-tight text-slate-900">Connecteur MCP</h2>
             <p class="text-sm text-slate-600 mt-1">
-                Pilotage distant sécurisé de l'Académie (cours, modules, leçons, quiz, cohortes, calendrier, pages et couvertures) - aucune donnée personnelle étudiant, aucune suppression directe.
+                Pilotage distant sécurisé de l'Académie (cours, modules, leçons, quiz, cohortes, calendrier, pages, couvertures et saisie auditée des notes sur autorisation dédiée) - aucune suppression directe.
             </p>
         </div>
         <div class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs shadow-sm">
@@ -45,21 +45,30 @@
         <section class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
             <h3 class="text-base font-bold text-slate-900">Créer une clé d'accès</h3>
             <p class="text-xs text-slate-600">
-                Accès aux {{ tools|length }} outils pédagogiques, opérationnels et statistiques anonymisées (avec publication autorisée, sans suppression ni données personnelles).
+                Choisissez le périmètre d'accès de la clé : opérateur pédagogique seul (36 outils, zéro donnée étudiant) ou périmètre étendu avec gestion auditée des notes ({{ tools|length }} outils).
             </p>
-            <form method="POST" action="{{ path('admin_mcp_token_create') }}" data-turbo="false" class="flex flex-wrap gap-2.5 pt-1">
+            <form method="POST" action="{{ path('admin_mcp_token_create') }}" data-turbo="false" class="space-y-2.5 pt-1">
                 <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_create') }}">
-                <input
-                    type="text"
-                    name="name"
-                    value="Muse"
-                    required
-                    placeholder="Nom du client (ex: Muse)"
-                    class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:bg-white focus:border-slate-400 outline-none"
-                >
-                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors cursor-pointer">
-                    Générer une clé
-                </button>
+                <div class="flex flex-wrap gap-2.5">
+                    <input
+                        type="text"
+                        name="name"
+                        value="Muse"
+                        required
+                        placeholder="Nom du client (ex: Muse)"
+                        class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:bg-white focus:border-slate-400 outline-none"
+                    >
+                    <select
+                        name="scope"
+                        class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:bg-white focus:border-slate-400 outline-none"
+                    >
+                        <option value="operator">Opérateur pédagogique (sans notes)</option>
+                        <option value="grades_operator">Opérateur pédagogique + notes</option>
+                    </select>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors cursor-pointer">
+                        Générer une clé
+                    </button>
+                </div>
             </form>
         </section>
 
@@ -73,7 +82,18 @@
     </div>
 
     <section class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
-        <h3 class="text-base font-bold text-slate-900">Clés actives et révoquées</h3>
+        {% set revokedCount = tokens|filter(t => not t.active)|length %}
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="text-base font-bold text-slate-900">Clés actives et révoquées</h3>
+            {% if revokedCount > 0 %}
+                <form method="POST" action="{{ path('admin_mcp_tokens_purge_revoked') }}" data-turbo="false" onsubmit="return confirm('Supprimer définitivement les {{ revokedCount }} clé(s) révoquée(s) ? L\'historique des appels sera conservé.');">
+                    <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_tokens_purge_revoked') }}">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 text-xs font-semibold transition-colors cursor-pointer">
+                        Supprimer les clés révoquées ({{ revokedCount }})
+                    </button>
+                </form>
+            {% endif %}
+        </div>
         {% if tokens is empty %}
             <p class="text-sm text-slate-500">Aucune clé générée pour le moment.</p>
         {% else %}
@@ -82,6 +102,7 @@
                     <thead>
                         <tr class="border-b border-slate-200 text-slate-500">
                             <th class="py-2.5 pr-3">Nom</th>
+                            <th class="py-2.5 px-3">Périmètre</th>
                             <th class="py-2.5 px-3">Préfixe</th>
                             <th class="py-2.5 px-3">Statut</th>
                             <th class="py-2.5 px-3">Créée le</th>
@@ -93,6 +114,7 @@
                         {% for token in tokens %}
                             <tr>
                                 <td class="py-2.5 pr-3 font-semibold text-slate-900">{{ token.name }}</td>
+                                <td class="py-2.5 px-3 text-slate-700">{{ token.scopeLabel }}</td>
                                 <td class="py-2.5 px-3 font-mono text-slate-600">{{ token.tokenPrefix }}</td>
                                 <td class="py-2.5 px-3">
                                     {% if token.active %}
@@ -106,6 +128,13 @@
                                 <td class="py-2.5 pl-3 text-right">
                                     {% if token.active %}
                                         <div class="inline-flex gap-2">
+                                            <form method="POST" action="{{ path('admin_mcp_token_scope', { id: token.id }) }}" data-turbo="false">
+                                                <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_scope_' ~ token.id) }}">
+                                                <input type="hidden" name="scope" value="{{ token.hasGradesAccess ? 'operator' : 'grades_operator' }}">
+                                                <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold cursor-pointer">
+                                                    {{ token.hasGradesAccess ? 'Retirer accès notes' : 'Autoriser notes' }}
+                                                </button>
+                                            </form>
                                             <form method="POST" action="{{ path('admin_mcp_token_rotate', { id: token.id }) }}" data-turbo="false" onsubmit="return confirm('Régénérer cette clé ? L\'ancienne cessera immédiatement de fonctionner.');">
                                                 <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_rotate_' ~ token.id) }}">
                                                 <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold cursor-pointer">Régénérer</button>
@@ -116,7 +145,61 @@
                                             </form>
                                         </div>
                                     {% else %}
-                                        <span class="text-[11px] text-slate-400">Révoquée le {{ token.revokedAt ? token.revokedAt|date('d/m/Y') : '-' }}</span>
+                                        <div class="inline-flex items-center gap-2">
+                                            <span class="text-[11px] text-slate-400">Révoquée le {{ token.revokedAt ? token.revokedAt|date('d/m/Y') : '-' }}</span>
+                                            <form method="POST" action="{{ path('admin_mcp_token_delete', { id: token.id }) }}" data-turbo="false" onsubmit="return confirm('Supprimer définitivement cette clé révoquée ?');">
+                                                <input type="hidden" name="_token" value="{{ csrf_token('ac_mcp_token_delete_' ~ token.id) }}">
+                                                <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-600 font-semibold cursor-pointer">Supprimer</button>
+                                            </form>
+                                        </div>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+        <h3 class="text-base font-bold text-slate-900">Journal d'audit des notes (50 derniers)</h3>
+        {% if grade_audit_logs is empty %}
+            <p class="text-sm text-slate-500">Aucune écriture ou tentative de saisie de note enregistrée pour le moment.</p>
+        {% else %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-slate-500">
+                            <th class="py-2 pr-3">Date (Paris)</th>
+                            <th class="py-2 px-3">Outil</th>
+                            <th class="py-2 px-3">Apprenant / Éval</th>
+                            <th class="py-2 px-3">Avant -> Après</th>
+                            <th class="py-2 px-3">Statut</th>
+                            <th class="py-2 px-3">Source / Motif</th>
+                            <th class="py-2 pl-3">Résultat</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for glog in grade_audit_logs %}
+                            <tr>
+                                <td class="py-2 pr-3 font-mono whitespace-nowrap text-slate-500">{{ glog.createdAt|date('d/m H:i:s', 'Europe/Paris') }}</td>
+                                <td class="py-2 px-3 font-mono text-slate-800">{{ glog.toolName }}</td>
+                                <td class="py-2 px-3 font-mono text-slate-600">#{{ glog.studentId ?: '-' }} / #{{ glog.assessmentId ?: '-' }}</td>
+                                <td class="py-2 px-3 font-mono text-slate-700">
+                                    {{ glog.previousValue is not null ? glog.previousValue : '-' }} -> {{ glog.newValue is not null ? glog.newValue : '-' }}{% if glog.gradeScale is not null %} / {{ glog.gradeScale }}{% endif %}
+                                </td>
+                                <td class="py-2 px-3 font-mono text-slate-600">
+                                    {{ glog.previousStatus ?: '-' }} -> {{ glog.newStatus ?: '-' }}
+                                </td>
+                                <td class="py-2 px-3 max-w-xs truncate text-slate-500" title="{{ glog.refusalReason ?: (glog.reason ?: glog.source) }}">
+                                    {{ glog.refusalReason ?: (glog.reason ?: (glog.source ?: '-')) }}
+                                </td>
+                                <td class="py-2 pl-3">
+                                    {% if glog.result == 'success' %}
+                                        <span class="font-semibold text-emerald-600">Succès</span>
+                                    {% else %}
+                                        <span class="font-semibold text-red-600">Refusé</span>
                                     {% endif %}
                                 </td>
                             </tr>

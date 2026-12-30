@@ -82,7 +82,11 @@ final class QuizGradingService
 
             $raw = $answersPayload[$qid] ?? $answersPayload[(string) $qid] ?? null;
 
-            if ($question->isAutoGraded()) {
+            if ($question->getType() === QuizQuestion::TYPE_FILL_IN_THE_BLANK) {
+                $blanks = is_array($raw) ? array_values(array_map(static fn (mixed $v): string => trim((string) $v), $raw)) : [];
+                $encoded = json_encode($blanks, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $answer->setTextAnswer(is_string($encoded) ? $encoded : '[]');
+            } elseif ($question->isAutoGraded()) {
                 $selected = $this->normalizeOptionIds($raw);
                 $answer->setSelectedOptionIds($selected);
             } else {
@@ -132,7 +136,15 @@ final class QuizGradingService
             }
             $answer->setMaxPoints($points);
 
-            if ($question->isAutoGraded()) {
+            if ($question->getType() === QuizQuestion::TYPE_FILL_IN_THE_BLANK) {
+                $decoded = json_decode((string) ($answer->getTextAnswer() ?? '[]'), true);
+                $studentBlanks = is_array($decoded) ? array_values(array_map('strval', $decoded)) : [];
+                $result = $this->gradeFillInTheBlankQuestion($question, $studentBlanks);
+                $answer->setIsAutoGraded(true);
+                $answer->setIsCorrect($result['is_correct']);
+                $answer->setAwardedPoints($result['points']);
+                $autoScore += $result['points'];
+            } elseif ($question->isAutoGraded()) {
                 $result = $this->gradeAutoQuestion($question, $answer->getSelectedOptionIds() ?? []);
                 $answer->setIsAutoGraded(true);
                 $answer->setIsCorrect($result['is_correct']);
@@ -275,6 +287,65 @@ final class QuizGradingService
         return ['is_correct' => false, 'points' => 0.0];
     }
 
+    /**
+     * Deterministic accent/case-insensitive grading for fill_in_the_blank questions.
+     *
+     * @param list<string> $studentBlanks
+     * @return array{is_correct: bool, points: float, matches: list<bool>}
+     */
+    public function gradeFillInTheBlankQuestion(QuizQuestion $question, array $studentBlanks): array
+    {
+        $expectedBlanks = $question->extractBlanks();
+        $totalBlanks = count($expectedBlanks);
+        if ($totalBlanks === 0) {
+            return ['is_correct' => false, 'points' => 0.0, 'matches' => []];
+        }
+
+        $correctCount = 0;
+        $matches = [];
+        foreach ($expectedBlanks as $idx => $acceptedList) {
+            $given = $this->normalizeBlankValue($studentBlanks[$idx] ?? '');
+            $matched = false;
+            if ($given !== '') {
+                foreach ($acceptedList as $accepted) {
+                    if ($given === $this->normalizeBlankValue($accepted)) {
+                        $matched = true;
+                        break;
+                    }
+                }
+            }
+            $matches[] = $matched;
+            if ($matched) {
+                $correctCount++;
+            }
+        }
+
+        $ratio = $correctCount / $totalBlanks;
+
+        return [
+            'is_correct' => $correctCount === $totalBlanks,
+            'points' => round($question->getPoints() * $ratio, 2),
+            'matches' => $matches,
+        ];
+    }
+
+    private function normalizeBlankValue(string $value): string
+    {
+        $clean = mb_strtolower(trim($value), 'UTF-8');
+        $clean = preg_replace('/\s+/u', ' ', $clean) ?? $clean;
+        if (class_exists(\Transliterator::class)) {
+            $tr = \Transliterator::create('NFD; [:Nonspacing Mark:] Remove; NFC');
+            if ($tr !== null) {
+                $translit = $tr->transliterate($clean);
+                if (is_string($translit)) {
+                    $clean = $translit;
+                }
+            }
+        }
+
+        return $clean;
+    }
+
     private function syncEvaluationIfEnabled(QuizAttempt $attempt): void
     {
         $quiz = $attempt->getQuiz();
@@ -295,6 +366,8 @@ final class QuizGradingService
             $attempt->setEvaluation($evaluation);
         }
 
+        $evaluation->setQuiz($quiz);
+        $evaluation->setStatus(Evaluation::STATUS_VALIDATED);
         $evaluation->setTitle((string) $quiz->getTitle());
         $evaluation->setScore($normalized);
         $evaluation->setMaxScore($scale);

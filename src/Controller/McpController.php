@@ -99,6 +99,10 @@ final class McpController extends AbstractController
 
             $this->authService->recordAudit($token, 'initialize', null, ['protocolVersion' => $requestedVersion], 'ok', null, $this->elapsedMs($startedAt), $request);
 
+            $instructions = $token->hasGradesAccess()
+                ? 'Serveur MCP academie.lerocher.fr (périmètre étendu notes). Pilotage pédagogique et opérationnel + gestion strictement limitée aux notes d\'évaluation (brouillon par défaut, confirmation explicite, verrou optimiste, audit dédié). Zéro email/message/paiement, zéro notification automatique, zéro suppression directe.'
+                : 'Serveur MCP academie.lerocher.fr. Pilotage pédagogique et opérationnel (cours, modules, leçons, quiz, cohortes, calendrier, pages, couvertures) avec publication autorisée. Zéro donnée personnelle étudiant (PII), zéro suppression directe.';
+
             return $this->jsonRpcResult($id, [
                 'protocolVersion' => $negotiatedVersion,
                 'capabilities' => [
@@ -106,9 +110,9 @@ final class McpController extends AbstractController
                 ],
                 'serverInfo' => [
                     'name' => 'academie-lerocher-mcp',
-                    'version' => '1.0.0',
+                    'version' => '1.1.0',
                 ],
-                'instructions' => 'Serveur MCP academie.lerocher.fr (ROLE_MCP_OPERATOR). Pilotage pédagogique et opérationnel (cours, modules, leçons, quiz, cohortes, calendrier, pages, couvertures) avec publication autorisée. Zéro donnée personnelle étudiant (PII), zéro suppression directe.',
+                'instructions' => $instructions,
             ], $sessionId);
         }
 
@@ -119,7 +123,7 @@ final class McpController extends AbstractController
         if ($method === 'tools/list') {
             $this->authService->recordAudit($token, 'tools/list', null, null, 'ok', null, $this->elapsedMs($startedAt), $request);
 
-            return $this->jsonRpcResult($id, ['tools' => $this->toolRegistry->listTools()], $sessionId);
+            return $this->jsonRpcResult($id, ['tools' => $this->toolRegistry->listTools($token)], $sessionId);
         }
 
         if ($method === 'tools/call') {
@@ -131,9 +135,16 @@ final class McpController extends AbstractController
             }
 
             try {
-                $outcome = $this->toolRegistry->callTool($toolName, $toolArgs);
+                $outcome = $this->toolRegistry->callTool($toolName, $toolArgs, $token);
                 $isError = !$outcome['ok'];
-                $structured = $isError ? ['error' => $outcome['error'] ?? 'Erreur métier.'] : ($outcome['data'] ?? []);
+                if ($isError) {
+                    $structured = ['error' => $outcome['error'] ?? 'Erreur métier.'];
+                    if (isset($outcome['error_data']) && is_array($outcome['error_data'])) {
+                        $structured = array_merge($structured, $outcome['error_data']);
+                    }
+                } else {
+                    $structured = $outcome['data'] ?? [];
+                }
 
                 $auditPayload = $toolArgs;
                 if (isset($outcome['audit_diff']) && is_array($outcome['audit_diff'])) {

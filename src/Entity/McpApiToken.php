@@ -13,6 +13,12 @@ use Doctrine\ORM\Mapping as ORM;
 class McpApiToken
 {
     public const ROLE_MCP_OPERATOR = 'ROLE_MCP_OPERATOR';
+    public const ROLE_MCP_GRADES_OPERATOR = 'ROLE_MCP_GRADES_OPERATOR';
+
+    public const ROLES = [
+        self::ROLE_MCP_OPERATOR,
+        self::ROLE_MCP_GRADES_OPERATOR,
+    ];
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -75,6 +81,26 @@ class McpApiToken
     public function getRole(): string
     {
         return $this->role;
+    }
+
+    public function setRole(string $role): static
+    {
+        $this->role = in_array($role, self::ROLES, true) ? $role : self::ROLE_MCP_OPERATOR;
+
+        return $this;
+    }
+
+    public function hasGradesAccess(): bool
+    {
+        return $this->role === self::ROLE_MCP_GRADES_OPERATOR;
+    }
+
+    public function getScopeLabel(): string
+    {
+        return match ($this->role) {
+            self::ROLE_MCP_GRADES_OPERATOR => 'Opérateur pédagogique + notes',
+            default => 'Opérateur pédagogique (sans notes)',
+        };
     }
 
     public function isActive(): bool

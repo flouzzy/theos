@@ -2,18 +2,29 @@
 
 namespace App\Twig\Components;
 
+use App\Entity\Cohort;
+use App\Entity\Evaluation;
 use App\Entity\User;
 use App\Repository\CompletionRepository;
 use App\Repository\EvaluationRepository;
 use App\Repository\ModuleCompletionRepository;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\UX\LiveComponent\Attribute\AsLiveComponent;
+use Symfony\UX\LiveComponent\Attribute\LiveAction;
+use Symfony\UX\LiveComponent\Attribute\LiveArg;
+use Symfony\UX\LiveComponent\Attribute\LiveProp;
 use Symfony\UX\LiveComponent\DefaultActionTrait;
 
 #[AsLiveComponent]
 class UserEvaluationsComponent
 {
     use DefaultActionTrait;
+
+    #[LiveProp(writable: true, url: true)]
+    public string $typeFilter = 'all';
+
+    #[LiveProp(writable: true)]
+    public string $search = '';
 
     private ?array $evaluationsCache = null;
     private ?array $statsCache = null;
@@ -24,6 +35,12 @@ class UserEvaluationsComponent
         private ModuleCompletionRepository $moduleCompletionRepository,
         private CompletionRepository $completionRepository
     ) {
+    }
+
+    #[LiveAction]
+    public function filterByType(#[LiveArg] string $type): void
+    {
+        $this->typeFilter = $type;
     }
 
     public function getEvaluations(): array
@@ -37,7 +54,6 @@ class UserEvaluationsComponent
             return [];
         }
 
-        $evaluations = [];
         $cohort = $user->getCurrentCohort();
 
         $evaluations = array_merge(
@@ -57,7 +73,34 @@ class UserEvaluationsComponent
         return $evaluations;
     }
 
-    private function getLessonRecords(User $user, ?\App\Entity\Cohort $cohort): array
+    public function getFilteredEvaluations(): array
+    {
+        $evaluations = $this->getEvaluations();
+
+        if ($this->typeFilter !== 'all') {
+            $evaluations = array_filter(
+                $evaluations,
+                fn(array $eval): bool => ($eval['type'] ?? '') === $this->typeFilter
+            );
+        }
+
+        $query = trim(mb_strtolower($this->search));
+        if ($query !== '') {
+            $evaluations = array_filter(
+                $evaluations,
+                function (array $eval) use ($query): bool {
+                    $haystack = mb_strtolower(
+                        ($eval['title'] ?? '') . ' ' . ($eval['course'] ?? '') . ' ' . ($eval['feedback'] ?? '')
+                    );
+                    return str_contains($haystack, $query);
+                }
+            );
+        }
+
+        return array_values($evaluations);
+    }
+
+    private function getLessonRecords(User $user, ?Cohort $cohort): array
     {
         $evaluations = [];
         $lessonCompletions = $this->completionRepository->findWithScoreByUser($user);
@@ -76,16 +119,32 @@ class UserEvaluationsComponent
                     }
                 }
 
+                $linkRoute = null;
+                $linkParams = [];
+                if ($lcCourse && $lcCourse->getSlug() && $module && $module->getSlug() && $lesson && $lesson->getId()) {
+                    $linkRoute = 'lesson_show';
+                    $linkParams = [
+                        'courseSlug' => $lcCourse->getSlug(),
+                        'moduleSlug' => $module->getSlug(),
+                        'lessonId' => $lesson->getId(),
+                    ];
+                }
+
                 $evaluations[] = [
-                    'title' => $lesson ? ($lesson->getTitle() ?? 'Lesson') : 'Lesson',
-                    'course' => $module ? ($module->getTitle() ?? 'Lesson') : 'Lesson',
+                    'id' => $lc->getId(),
+                    'title' => $lesson ? ($lesson->getTitle() ?? 'Leçon') : 'Leçon',
+                    'course' => $module ? ($module->getTitle() ?? 'Leçon') : 'Leçon',
                     'score' => $lcScore,
                     'total' => 20.0,
+                    'percentage' => (int) min(100, max(0, round(($lcScore / 20.0) * 100))),
                     'grade' => $this->calculateGrade($lcScore),
                     'date' => $lc->getUpdatedAt() ?? $lc->getCreatedAt(),
                     'duration' => $lesson && $lesson->getDuration() ? ((string)$lesson->getDuration() . ' min') : '10 min',
                     'feedback' => null,
-                    'type' => 'lesson'
+                    'type' => 'lesson',
+                    'linkRoute' => $linkRoute,
+                    'linkParams' => $linkParams,
+                    'linkLabel' => 'Revoir la leçon',
                 ];
             }
         }
@@ -93,7 +152,7 @@ class UserEvaluationsComponent
         return $evaluations;
     }
 
-    private function getModuleRecords(User $user, ?\App\Entity\Cohort $cohort): array
+    private function getModuleRecords(User $user, ?Cohort $cohort): array
     {
         $evaluations = [];
         $moduleCompletions = $this->moduleCompletionRepository->findWithScoreByUser($user);
@@ -106,21 +165,33 @@ class UserEvaluationsComponent
                 $firstCourse = $courses ? $courses->first() : null;
 
                 if ($cohort) {
-                    if (!$firstCourse || !isset($cohortCourseIds[$firstCourse->getId()])) {
+                    if (!$firstCourse || !$cohort->getCourses()->contains($firstCourse)) {
                         continue;
                     }
                 }
 
+                $linkRoute = null;
+                $linkParams = [];
+                if ($firstCourse && $firstCourse->getSlug()) {
+                    $linkRoute = 'course_show';
+                    $linkParams = ['slug' => $firstCourse->getSlug()];
+                }
+
                 $evaluations[] = [
+                    'id' => $mc->getId(),
                     'title' => $module ? ($module->getTitle() ?? 'Module') : 'Module',
                     'course' => $firstCourse ? ($firstCourse->getTitle() ?? 'Module') : 'Module',
                     'score' => $mcScore,
                     'total' => 20.0,
+                    'percentage' => (int) min(100, max(0, round(($mcScore / 20.0) * 100))),
                     'grade' => $this->calculateGrade($mcScore),
                     'date' => $mc->getUpdatedAt() ?? $mc->getCreatedAt(),
                     'duration' => '30 min',
                     'feedback' => null,
-                    'type' => 'module'
+                    'type' => 'module',
+                    'linkRoute' => $linkRoute,
+                    'linkParams' => $linkParams,
+                    'linkLabel' => 'Voir le cours',
                 ];
             }
         }
@@ -128,17 +199,19 @@ class UserEvaluationsComponent
         return $evaluations;
     }
 
-    private function getEvaluationRecords(User $user, ?\App\Entity\Cohort $cohort): array
+    private function getEvaluationRecords(User $user, ?Cohort $cohort): array
     {
         $evaluations = [];
-
-        if ($cohort) {
-            $dbEvaluations = $this->evaluationRepository->findBy(['user' => $user, 'cohort' => $cohort], ['createdAt' => 'DESC']);
-        } else {
-            $dbEvaluations = $this->evaluationRepository->findBy(['user' => $user], ['createdAt' => 'DESC']);
-        }
+        $dbEvaluations = $this->evaluationRepository->findBy(
+            ['user' => $user, 'status' => Evaluation::STATUS_VALIDATED],
+            ['createdAt' => 'DESC']
+        );
 
         foreach ($dbEvaluations as $eval) {
+            if ($cohort && $eval->getCohort() !== null && $eval->getCohort() !== $cohort) {
+                continue;
+            }
+
             $maxScore = $eval->getMaxScore();
             if ($maxScore === null || $maxScore == 0.0) {
                 $maxScore = 20.0;
@@ -152,15 +225,20 @@ class UserEvaluationsComponent
             }
 
             $evaluations[] = [
+                'id' => $eval->getId(),
                 'title' => $eval->getTitle() ?? 'Évaluation',
                 'course' => $cohortTitle,
                 'score' => $evalScore,
                 'total' => $maxScore,
+                'percentage' => (int) min(100, max(0, round(($evalScore / $maxScore) * 100))),
                 'grade' => $this->calculateGrade($scaleScore),
                 'date' => $eval->getCreatedAt(),
                 'duration' => null,
                 'feedback' => $eval->getFeedback(),
-                'type' => 'evaluation'
+                'type' => 'evaluation',
+                'linkRoute' => 'evaluation_show',
+                'linkParams' => ['id' => $eval->getId()],
+                'linkLabel' => 'Voir la note',
             ];
         }
 
@@ -176,20 +254,27 @@ class UserEvaluationsComponent
         $evaluations = $this->getEvaluations();
 
         $scores = [];
+        $passedCount = 0;
         foreach ($evaluations as $eval) {
             if (isset($eval['total']) && (float)$eval['total'] > 0) {
-                $scores[] = ((float)$eval['score'] / (float)$eval['total']) * 20.0;
+                $scaled = ((float)$eval['score'] / (float)$eval['total']) * 20.0;
+                $scores[] = $scaled;
+                if ($scaled >= 10.0) {
+                    $passedCount++;
+                }
             }
         }
 
         $count = count($scores);
         $average = $count > 0 ? array_sum($scores) / $count : 0.0;
         $bestScore = $count > 0 ? (float) max($scores) : 0.0;
+        $successRate = $count > 0 ? (int) round(($passedCount / $count) * 100) : 0;
 
         $this->statsCache = [
             'average' => round($average, 1),
             'completed' => count($evaluations),
-            'best_grade' => $this->calculateGrade($bestScore),
+            'best_grade' => $count > 0 ? $this->calculateGrade($bestScore) : '-',
+            'success_rate' => $successRate,
         ];
 
         return $this->statsCache;

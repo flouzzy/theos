@@ -4,27 +4,40 @@ declare(strict_types=1);
 
 namespace App\Service\Mcp;
 
+use App\Entity\McpApiToken;
+
 /**
  * Catalog and dispatcher for the curated MCP tools on academie.lerocher.fr.
  * Extended operator scope: curriculum & cohort creation, updates, publishing, calendar events, pages, cover media,
- * and anonymized analytics. Strictly ZERO student PII and ZERO direct deletion.
+ * anonymized analytics, and (when authorized by token scope) minimal student grade management.
+ * Strictly ZERO direct deletion, ZERO emails/messages/payments/notifications.
  */
 final class McpToolRegistry
 {
+    /** @var list<string> */
+    public const GRADE_TOOLS = [
+        'list_assessment_results',
+        'get_student_grades',
+        'list_students_by_cohort',
+        'set_student_grade',
+        'set_grade_status',
+    ];
+
     public function __construct(
         private readonly McpReadToolHandler $readHandler,
         private readonly McpCurriculumToolHandler $curriculumHandler,
         private readonly McpOperationsToolHandler $operationsHandler,
         private readonly McpMediaToolHandler $mediaHandler,
+        private readonly McpGradeToolHandler $gradeHandler,
     ) {
     }
 
     /**
      * @return list<array<string, mixed>>
      */
-    public function listTools(): array
+    public function listTools(?McpApiToken $token = null): array
     {
-        return [
+        $tools = [
             [
                 'name' => 'get_academy_overview',
                 'description' => 'Get anonymized academy statistics (courses, modules, lessons, quizzes, cohorts, upcoming events, and completion counts). Zero student PII.',
@@ -252,20 +265,36 @@ final class McpToolRegistry
             ],
             [
                 'name' => 'list_quizzes',
-                'description' => 'List quizzes, homework assignments, and exams with optional type or status filter.',
+                'description' => 'List quizzes (partiels), homework assignments, and complete exams with optional type, status, course_id, module_id, lesson_id, or cohort_id filters.',
                 'inputSchema' => [
                     'type' => 'object',
                     'additionalProperties' => false,
                     'properties' => [
                         'type' => ['type' => 'string', 'enum' => ['quiz', 'homework', 'exam']],
                         'status' => ['type' => 'string', 'enum' => ['draft', 'published', 'archived']],
+                        'course_id' => ['type' => 'integer', 'minimum' => 1],
+                        'module_id' => ['type' => 'integer', 'minimum' => 1],
+                        'lesson_id' => ['type' => 'integer', 'minimum' => 1],
+                        'cohort_id' => ['type' => 'integer', 'minimum' => 1],
                         'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 40],
                     ],
                 ],
             ],
             [
+                'name' => 'get_quiz',
+                'description' => 'Get full details of a quiz (partiel), homework, or exam including all questions, options, fill-in-the-blank answers, explanations, and grading rubrics.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'required' => ['id'],
+                    'properties' => [
+                        'id' => ['type' => 'integer', 'minimum' => 1],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'get_quiz_stats',
-                'description' => 'Get anonymized statistics for a quiz/homework (submitted count, pending teacher reviews, average score, pass rate). Zero student PII.',
+                'description' => 'Get anonymized statistics for a quiz/homework/exam (submitted count, pending teacher reviews, average score, pass rate). Zero student PII.',
                 'inputSchema' => [
                     'type' => 'object',
                     'additionalProperties' => false,
@@ -277,7 +306,7 @@ final class McpToolRegistry
             ],
             [
                 'name' => 'create_quiz',
-                'description' => 'Create a quiz, homework, or exam attached to a lesson, module, or course, supporting both auto-graded QCM/true-false and teacher-graded open-ended questions.',
+                'description' => 'Create a graded quiz (partiel), homework, or complete exam attached to a lesson, module, course, or cohort. Supports QCM (single/multiple), true/false, fill_in_the_blank ({{answer|alt}} syntax), short_text, open_ended, and file_upload.',
                 'inputSchema' => [
                     'type' => 'object',
                     'additionalProperties' => false,
@@ -290,18 +319,21 @@ final class McpToolRegistry
                         'lesson_id' => ['type' => 'integer', 'minimum' => 1],
                         'module_id' => ['type' => 'integer', 'minimum' => 1],
                         'course_id' => ['type' => 'integer', 'minimum' => 1],
+                        'cohort_id' => ['type' => 'integer', 'minimum' => 1],
                         'passing_score_percent' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100],
                         'max_attempts' => ['type' => 'integer', 'minimum' => 1],
-                        'publish_evaluation' => ['type' => 'boolean'],
-                        'evaluation_max_score' => ['type' => 'number', 'minimum' => 1],
+                        'due_at' => ['type' => 'string', 'description' => 'Optional ISO 8601 deadline'],
+                        'is_required_for_completion' => ['type' => 'boolean'],
+                        'publish_evaluation' => ['type' => 'boolean', 'default' => true],
+                        'evaluation_max_score' => ['type' => 'number', 'minimum' => 1, 'default' => 20],
                         'questions' => [
                             'type' => 'array',
                             'items' => [
                                 'type' => 'object',
                                 'required' => ['text'],
                                 'properties' => [
-                                    'text' => ['type' => 'string'],
-                                    'type' => ['type' => 'string', 'enum' => ['single_choice', 'multiple_choice', 'true_false', 'short_text', 'open_ended', 'file_upload'], 'default' => 'single_choice'],
+                                    'text' => ['type' => 'string', 'description' => 'For fill_in_the_blank, wrap expected answers in {{answer}} or {{answer|alt}}.'],
+                                    'type' => ['type' => 'string', 'enum' => ['single_choice', 'multiple_choice', 'true_false', 'fill_in_the_blank', 'short_text', 'open_ended', 'file_upload'], 'default' => 'single_choice'],
                                     'points' => ['type' => 'number', 'minimum' => 0.5, 'default' => 1],
                                     'explanation' => ['type' => 'string'],
                                     'grading_rubric' => ['type' => 'string'],
@@ -325,7 +357,7 @@ final class McpToolRegistry
             ],
             [
                 'name' => 'update_quiz',
-                'description' => 'Update a quiz title and optionally replace its questions and options.',
+                'description' => 'Update metadata, settings, status, and/or questions of an existing quiz (partiel), homework, or exam.',
                 'inputSchema' => [
                     'type' => 'object',
                     'additionalProperties' => false,
@@ -333,7 +365,29 @@ final class McpToolRegistry
                     'properties' => [
                         'id' => ['type' => 'integer', 'minimum' => 1],
                         'title' => ['type' => 'string', 'minLength' => 2, 'maxLength' => 255],
+                        'description' => ['type' => ['string', 'null']],
+                        'type' => ['type' => 'string', 'enum' => ['quiz', 'homework', 'exam']],
+                        'status' => ['type' => 'string', 'enum' => ['draft', 'published', 'archived']],
+                        'passing_score_percent' => ['type' => ['integer', 'null']],
+                        'max_attempts' => ['type' => ['integer', 'null']],
+                        'due_at' => ['type' => ['string', 'null']],
+                        'is_required_for_completion' => ['type' => 'boolean'],
+                        'publish_evaluation' => ['type' => 'boolean'],
+                        'evaluation_max_score' => ['type' => 'number', 'minimum' => 1],
                         'questions' => ['type' => 'array'],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'set_quiz_status',
+                'description' => 'Publish, move to draft, or archive a quiz, homework, or exam.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'required' => ['id', 'status'],
+                    'properties' => [
+                        'id' => ['type' => 'integer', 'minimum' => 1],
+                        'status' => ['type' => 'string', 'enum' => ['draft', 'published', 'archived']],
                     ],
                 ],
             ],
@@ -533,14 +587,120 @@ final class McpToolRegistry
                 ],
             ],
         ];
+
+        if ($token === null || $token->hasGradesAccess()) {
+            $tools = array_merge($tools, $this->gradeToolDefinitions());
+        }
+
+        return $tools;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function gradeToolDefinitions(): array
+    {
+        return [
+            [
+                'name' => 'list_assessment_results',
+                'description' => 'Get aggregated results for an assessment (grade count, average, min, max, ungraded cohort students count). Zero student PII.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'required' => ['assessment_id'],
+                    'properties' => [
+                        'assessment_id' => ['type' => 'integer', 'minimum' => 1],
+                        'cohort_id' => ['type' => 'integer', 'minimum' => 1],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'get_student_grades',
+                'description' => 'Get grades of a single student identified by opaque student_id (minimal identity only, no email, messages, payments, or lesson progress).',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'required' => ['student_id'],
+                    'properties' => [
+                        'student_id' => ['type' => 'string', 'minLength' => 4, 'maxLength' => 120],
+                        'cohort_id' => ['type' => 'integer', 'minimum' => 1],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'list_students_by_cohort',
+                'description' => 'List students in a cohort with opaque student_id, firstname, and lastname only (for resolving names to student_id without exposing emails or other PII).',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'required' => ['cohort_id'],
+                    'properties' => [
+                        'cohort_id' => ['type' => 'integer', 'minimum' => 1],
+                        'search' => ['type' => 'string', 'maxLength' => 120],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'set_student_grade',
+                'description' => 'Create or update a student grade for an assessment. Always saved in draft status, requires explicit scale, source, confirm="SET_GRADE", and expected_updated_at when updating.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'required' => ['student_id', 'assessment_id', 'grade_value', 'grade_scale', 'source', 'confirm'],
+                    'properties' => [
+                        'student_id' => ['type' => 'string', 'minLength' => 4, 'maxLength' => 120],
+                        'assessment_id' => ['type' => 'integer', 'minimum' => 1],
+                        'grade_value' => ['type' => 'number', 'minimum' => 0],
+                        'grade_scale' => ['type' => 'number', 'exclusiveMinimum' => 0],
+                        'source' => ['type' => 'string', 'minLength' => 2, 'maxLength' => 255],
+                        'expected_updated_at' => ['type' => 'string', 'maxLength' => 64],
+                        'confirm' => ['type' => 'string'],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'set_grade_status',
+                'description' => 'Validate or cancel a student grade (no deletion). Requires expected_updated_at, confirm ("VALIDATE_GRADE" or "CANCEL_GRADE"), and reason when cancelled.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'required' => ['student_id', 'assessment_id', 'status', 'expected_updated_at', 'confirm'],
+                    'properties' => [
+                        'student_id' => ['type' => 'string', 'minLength' => 4, 'maxLength' => 120],
+                        'assessment_id' => ['type' => 'integer', 'minimum' => 1],
+                        'status' => ['type' => 'string', 'enum' => ['validated', 'cancelled']],
+                        'reason' => ['type' => 'string', 'maxLength' => 1000],
+                        'expected_updated_at' => ['type' => 'string', 'maxLength' => 64],
+                        'confirm' => ['type' => 'string'],
+                    ],
+                ],
+            ],
+        ];
     }
 
     /**
      * @param array<string, mixed> $arguments
-     * @return array{ok: bool, data?: array<string, mixed>, error?: string, audit_diff?: array<string, mixed>}
+     * @return array{ok: bool, data?: array<string, mixed>, error?: string, error_data?: array<string, mixed>, audit_diff?: array<string, mixed>}
      */
-    public function callTool(string $name, array $arguments): array
+    public function callTool(string $name, array $arguments, ?McpApiToken $token = null): array
     {
+        if (in_array($name, self::GRADE_TOOLS, true)) {
+            if ($token === null || !$token->hasGradesAccess()) {
+                return [
+                    'ok' => false,
+                    'error' => 'Accès refusé : cette clé MCP ne dispose pas de l\'autorisation pour la gestion des notes.',
+                ];
+            }
+
+            return match ($name) {
+                'list_assessment_results' => $this->gradeHandler->listAssessmentResults($arguments, $token),
+                'get_student_grades' => $this->gradeHandler->getStudentGrades($arguments, $token),
+                'list_students_by_cohort' => $this->gradeHandler->listStudentsByCohort($arguments, $token),
+                'set_student_grade' => $this->gradeHandler->setStudentGrade($arguments, $token),
+                'set_grade_status' => $this->gradeHandler->setGradeStatus($arguments, $token),
+            };
+        }
+
         return match ($name) {
             'get_academy_overview' => $this->readHandler->getAcademyOverview(),
             'list_courses' => $this->readHandler->listCourses($arguments),
@@ -559,9 +719,11 @@ final class McpToolRegistry
             'update_lesson' => $this->curriculumHandler->updateLesson($arguments),
             'set_lesson_status' => $this->curriculumHandler->setLessonStatus($arguments),
             'list_quizzes' => $this->readHandler->listQuizzes($arguments),
+            'get_quiz' => $this->readHandler->getQuiz($arguments),
             'get_quiz_stats' => $this->readHandler->getQuizStats($arguments),
             'create_quiz' => $this->curriculumHandler->createQuiz($arguments),
             'update_quiz' => $this->curriculumHandler->updateQuiz($arguments),
+            'set_quiz_status' => $this->curriculumHandler->setQuizStatus($arguments),
             'list_cohorts' => $this->readHandler->listCohorts($arguments),
             'get_cohort' => $this->readHandler->getCohort($arguments),
             'create_cohort' => $this->operationsHandler->createCohort($arguments),
